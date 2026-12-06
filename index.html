@@ -305,7 +305,7 @@ const sgn=t=>t.type==='in'?'+':t.type==='out'?'−':'';const cls=t=>t.type==='in
 function filtered(){const f=st.f,q=f.q.trim().toLowerCase(),r=range(st.per,st.a),out=[];
   for(const[id,t]of txs()){if(!inR(t,r))continue;if(f.acc&&t.acc!==f.acc&&t.to!==f.acc)continue;if(f.type&&t.type!==f.type)continue;
     if(f.who&&!(f.who==='_'?!S.per[t.who]:t.who===f.who))continue;if(f.veh&&!(t.v&&t.v.id===f.veh))continue;
-    lines(t).forEach((L,i)=>{if(f.cat&&L.cat!==f.cat)return;if(f.met&&!(f.met==='_'?!S.met[L.met]:L.met===f.met))return;
+    lines(t).forEach((L,i)=>{if(f.veh&&t.v&&t.v.pi!=null&&i!==t.v.pi)return;if(f.cat&&L.cat!==f.cat)return;if(f.met&&!(f.met==='_'?!S.met[L.met]:L.met===f.met))return;
       if(q&&![t.note,L.note,t.type==='tr'?'trasferimento':nm('cat',L.cat,''),L.sub,nm('per',t.who,''),nm('met',L.met,''),t.v?nm('veh',t.v.id,''):''].join(' ').toLowerCase().includes(q))return;
       out.push([id,t,L,i])})}
   return out}
@@ -382,7 +382,7 @@ function gInfo(gb,k){
 function vTx(){
   const list=filtered(),f=st.f,nf=['acc','cat','who','met','type','veh','q'].filter(k=>f[k]).length,nTx=new Set(list.map(e=>e[0])).size;
   const sI=list.reduce((s,[,t,L])=>s+(t.type==='in'?L.amount:0),0),sO=list.reduce((s,[,t,L])=>s+(t.type==='out'?L.amount:0),0);
-  const G=new Map();for(const[id,t,L]of list){const k=gKey(st.gb,{...t,cat:L.cat,sub:L.sub,met:L.met});if(!G.has(k))G.set(k,{k,items:new Map(),i:0,o:0});const g=G.get(k);
+  const G=new Map();for(const[id,t,L,li]of list){const k=gKey(st.gb,{...t,cat:L.cat,sub:L.sub,met:L.met,v:t.v&&t.v.pi!=null&&t.v.pi!==li?null:t.v});if(!G.has(k))G.set(k,{k,items:new Map(),i:0,o:0});const g=G.get(k);
     if(!g.items.has(id))g.items.set(id,{t,amt:0});g.items.get(id).amt+=L.amount;if(t.type==='in')g.i+=L.amount;else if(t.type==='out')g.o+=L.amount}
   let gs=[...G.values()];const timeG=TIMEG.includes(st.gb);
   if(timeG)gs.sort((a,b)=>a.k<b.k?1:-1);else gs.sort((a,b)=>(b.o+b.i)-(a.o+a.i));
@@ -390,7 +390,7 @@ function vTx(){
   const groups=gs.map(g=>{const[label,c,a]=gInfo(st.gb,g.k),key=st.gb+'|'+g.k,open=st.exp[key]??(timeG||st.gb==='none'||gs.length===1);const net=g.i-g.o;
     return `<details class="grp" data-g="${esc(key)}" ${open?'open':''}><summary><span class="av" style="--c:${c}">${esc(a)}</span><div class="g"><div class="t">${esc(label)}</div><div class="meta"><span>${g.items.size} moviment${g.items.size===1?'o':'i'}</span>${g.i?`<span class="in">+${esc(eur(g.i))}</span>`:''}${g.o?`<span class="out">−${esc(eur(g.o))}</span>`:''}</div>${timeG?'':`<div class="bar" style="max-width:260px"><i style="width:${((g.o+g.i)/gmx*100).toFixed(1)}%;--c:${c}"></i></div>`}</div><span class="num ${net<0?'out':net>0?'in':''}">${esc(eur(net))}</span></summary><div class="body">${[...g.items].map(([id,x])=>txRow(id,x.t,x.amt)).join('')}</div></details>`}).join('');
   const sel=(id,lbl,first,arr,v)=>`<select id="${id}" aria-label="${lbl}"><option value="">${first}</option>${arr}</select>`;
-  return `<div class="ph" style="margin-bottom:12px"><h2>Movimenti</h2><button class="btn" id="csv">Copia CSV</button></div>`+periodCtl()+
+  return `<div class="ph" style="margin-bottom:12px"><h2>Movimenti</h2><div class="acts" style="margin:0"><a class="btn" href="#query" style="display:inline-grid;place-items:center;text-decoration:none;color:var(--ink)">Ricerca avanzata</a><button class="btn" id="csv">Copia CSV</button></div></div>`+periodCtl()+
   `<div class="gbr"><label for="fgb">Raggruppa per</label><select id="fgb">${opts(Object.entries(GB),st.gb)}</select></div>
   <details class="flt" ${nf?'open':''}><summary>Filtri${nf?` · ${nf} attiv${nf===1?'o':'i'}`:''}</summary><div class="fg">
   <input id="fq" type="search" placeholder="Cerca…" value="${esc(f.q)}" aria-label="Cerca">
@@ -531,7 +531,7 @@ async function saveFile(filename,data){try{const f=new File([data],filename,{typ
 function csvAll(list){const rows=[['Data','Tipo','Importo','Conto','A conto','Categoria','Sottocategoria','Persona','Metodo','Nota','Veicolo','Km','Quantità','ID movimento']];
   for(const[id,t,L]of list){const sp=Array.isArray(t.parts)&&t.parts.length>1;rows.push([t.date,{in:'Entrata',out:'Uscita',tr:'Trasferimento'}[t.type]||'',String(L.amount).replace('.',','),accName(t.acc),t.to?accName(t.to):'',t.type==='tr'?'':nm('cat',L.cat,''),L.sub||'',nm('per',t.who,''),nm('met',L.met,''),[t.note,L.note].filter(Boolean).join(' – '),t.v?nm('veh',t.v.id,''):'',t.v&&t.v.odo?String(t.v.odo):'',t.v&&t.v.q?String(t.v.q).replace('.',','):'',sp?id:''])}
   return rows.map(r=>r.map(c=>{c=String(c??'');return /[;"\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')).join('\r\n')}
-function parseCSV(txt){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/)[0]||'';const cnt=ch=>{let n=0,q=false;for(const c of first){if(c==='"')q=!q;else if(c===ch&&!q)n++}return n};
+function parseCSV(txt){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/).find(l=>l.trim())||'';const cnt=ch=>{let n=0,q=false;for(const c of first){if(c==='"')q=!q;else if(c===ch&&!q)n++}return n};
   const sep=[';',',','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];const rows=[];let row=[],f='',q=false;
   for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
     else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
@@ -544,24 +544,33 @@ function parseDate(s,df){s=String(s||'').trim().split(/[ T]/)[0];let m=s.match(/
   m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/);if(!m)return'';let y=+m[3];if(y<100)y+=2000;return df==='mdy'?mk(y,+m[1],+m[2]):mk(y,+m[2],+m[1])}
 function mk(y,m,d){if(m<1||m>12||d<1||d>31)return'';const x=new Date(y,m-1,d);return x.getMonth()===m-1?ymd(x):''}
 function detectDf(rows,i){if(i==null||i==='')return'dmy';for(const r of rows){const m=String(r[+i]||'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]/);if(m){if(+m[1]>12)return'dmy';if(+m[2]>12)return'mdy'}}return'dmy'}
-function buildPlan(){const I=st.imp,map=I.map,rows=I.rows,df=I.df==='auto'?detectDf(rows,map.date):I.df;
+function buildPlan(){const I=st.imp,map=I.map,rows=I.rows,df=I.df==='auto'?(I.em?'dmy':detectDf(rows,map.date)):I.df;
   const g=(r,f)=>map[f]==null||map[f]===''?'':String(r[+map[f]]??'').trim();
   const amt=r=>{if(map.amount!=null&&map.amount!=='')return num(g(r,'amount'));const a=num(g(r,'amtIn')),b=num(g(r,'amtOut'));if(isNaN(a)&&isNaN(b))return NaN;return(isNaN(a)?0:Math.abs(a))-(isNaN(b)?0:Math.abs(b))};
   const hasNeg=rows.some(r=>amt(r)<0),inCats=new Set(cats('in').map(([,c])=>norm(c.name)));
   const exist=new Set(Object.values(S.tx).map(t=>t.date+'|'+(+t.amount).toFixed(2)+'|'+norm(t.note)));
-  const out=[];let bad=0,dup=0;
+  const H=I.headers.map(norm),hx=n=>H.indexOf(n),em=I.em,xs=hx('split total'),xr=hx('ref/check no'),xt=hx('type id');
+  const pre=[];let bad=0,dup=0,remSkip=0,rep=0;
   for(const r of rows){const date=parseDate(g(r,'date'),df),a=amt(r);if(!date||isNaN(a)||a===0){bad++;continue}
-    let type,tv=norm(g(r,'type'));let cat=g(r,'cat'),sub=g(r,'sub');
+    let type,tv=em?'':norm(g(r,'type'));let cat=g(r,'cat'),sub=g(r,'sub'),note=g(r,'note');
+    if(em){const isRem=/^reminder:/i.test(note)||/^reminder:/i.test(String(r[xt]??''));if(isRem&&!I.rem){remSkip++;continue}if(/^repeating:/i.test(note))rep++;
+      note=note.replace(/^(repeating|reminder):\s*/i,'');const ref=String(r[xr]??'').trim();if(/^\d+\s*\/\s*\d+$/.test(ref))note+=` (rata ${ref.replace(/\s/g,'')})`;if(/^\d+$/.test(sub))sub=''}
     if(tv)type=/trasf|transfer|giro/.test(tv)&&g(r,'to')?'tr':/entrat|income|incass|accredit|ricev|^in$|^e$|^\+$|credit/.test(tv)?'in':'out';
     else if(a<0)type='out';else if(hasNeg)type='in';else type=/^(income|entrat|stipend|salary|reddit)/.test(norm(cat))||inCats.has(norm(cat))?'in':'out';
     if(/^income$/i.test(cat.trim())){cat=sub||'Altre entrate';sub=''}
     if(type!=='tr'&&!cat)cat=type==='in'?'Altre entrate':'Altro';
-    const note=g(r,'note'),amount=Math.round(Math.abs(a)*100)/100;
-    if(I.dup&&exist.has(date+'|'+amount.toFixed(2)+'|'+norm(note))){dup++;continue}
-    out.push({date,amount,type,acc:g(r,'acc'),to:type==='tr'?g(r,'to'):'',cat:type==='tr'?'':cat,sub:type==='tr'?'':sub,who:g(r,'who'),met:g(r,'met'),note})}
+    const amount=Math.round(Math.abs(a)*100)/100,split=em&&xs>=0?num(r[xs]):NaN;
+    pre.push({date,amount,type,acc:g(r,'acc'),to:type==='tr'?g(r,'to'):'',cat:type==='tr'?'':cat,sub:type==='tr'?'':sub,who:g(r,'who'),met:g(r,'met'),note,split:split>0?Math.round(split*100)/100:null})}
+  const grouped=[];let nSplit=0;
+  for(let i=0;i<pre.length;i++){const x=pre[i];if(!x.split||x.type==='tr'){grouped.push(x);continue}
+    const g2=[x];let sum=x.amount,j=i+1;while(j<pre.length&&sum<x.split-0.004){const y=pre[j];if(y.split!==x.split||y.date!==x.date||y.acc!==x.acc||y.type!==x.type)break;g2.push(y);sum+=y.amount;j++}
+    if(g2.length<2){grouped.push(x);continue}i=j-1;nSplit++;const same=g2.every(y=>y.note===x.note);
+    const parts=g2.map(y=>({amount:y.amount,cat:y.cat,sub:y.sub,met:y.met,note:same?'':y.note})),big=parts.reduce((m,p)=>p.amount>m.amount?p:m,parts[0]);
+    grouped.push({...x,amount:Math.round(sum*100)/100,cat:big.cat,sub:big.sub,met:big.met,note:same?x.note:'',parts})}
+  const out=[];for(const x of grouped){if(I.dup&&exist.has(x.date+'|'+x.amount.toFixed(2)+'|'+norm(x.note))){dup++;continue}out.push(x)}
   const nw={acc:new Set(),cat:new Set(),per:new Set(),met:new Set()};const has=(k,n,kind)=>Object.values(S[k]).some(o=>norm(o.name)===norm(n)&&(!kind||o.kind===kind));
-  for(const x of out){for(const n of[x.acc,x.to])if(n&&!has('acc',n))nw.acc.add(n);if(x.cat&&!has('cat',x.cat,x.type))nw.cat.add(x.cat+(x.type==='in'?' (entrata)':''));if(x.who&&!has('per',x.who))nw.per.add(x.who);if(x.met&&!has('met',x.met))nw.met.add(x.met)}
-  return{out,bad,dup,nw,df}}
+  for(const x of out){for(const n of[x.acc,x.to])if(n&&!has('acc',n))nw.acc.add(n);for(const q of x.parts||[x]){if(q.cat&&!has('cat',q.cat,x.type))nw.cat.add(q.cat+(x.type==='in'?' (entrata)':''));if(q.met&&!has('met',q.met))nw.met.add(q.met)}if(x.who&&!has('per',x.who))nw.per.add(x.who)}
+  return{out,bad,dup,nw,df,remSkip,rep,nSplit}}
 function impPanel(){const I=st.imp;if(!I)return'';
   if(I.err)return `<p class="out">${esc(I.err)}</p>`;
   if(I.busy)return `<div style="margin-top:14px"><b>Importazione in corso… ${I.busy.done} / ${I.busy.total}</b><div class="prog" style="margin-top:8px"><i style="width:${(I.busy.done/Math.max(1,I.busy.total)*100).toFixed(1)}%"></i></div><p class="mut sm">Tieni aperta la pagina fino alla fine.</p></div>`;
@@ -575,11 +584,13 @@ function impPanel(){const I=st.imp;if(!I)return'';
   <div class="mp"><div><label for="imdf">Formato data</label><select id="imdf">${opts([['auto','Automatico ('+(p.df==='mdy'?'mese/giorno':'giorno/mese')+')'],['dmy','Giorno/mese/anno'],['mdy','Mese/giorno/anno']],I.df)}</select></div>
   <div><label for="imacc">Conto se manca nel file</label><select id="imacc">${opts([...accs().map(([id,a])=>[id,a.name]),['__new','Nuovo conto "Importato"']],I.acc)}</select></div>
   <div><label style="display:flex;gap:10px;align-items:center;margin-top:40px;color:var(--ink)"><input type="checkbox" id="imdup" style="width:22px;min-height:22px" ${I.dup?'checked':''}> Salta i duplicati</label></div></div>
+  ${I.em?`<div class="dbar" style="margin:14px 0 0;box-shadow:none;background:var(--soft)"><span>Formato Expense Manager riconosciuto: date giorno/mese/anno, spese suddivise riunite (${p.nSplit}), ricorrenti importati (${p.rep}), sottocategoria “1” considerata vuota.</span></div>
+  <label class="chk"><input type="checkbox" id="imrem" ${I.rem?'checked':''}> Importa anche i promemoria (Reminder)${p.remSkip?` · ${p.remSkip} saltati`:''}</label>`:''}
   ${ok?`<div class="tot" style="margin:16px 0 8px;box-shadow:none;background:var(--soft)"><span><b>${p.out.length}</b> movimenti pronti · ${cnt('out')} uscite · ${cnt('in')} entrate${cnt('tr')?' · '+cnt('tr')+' trasferimenti':''}</span><span class="mut sm">${p.dup?p.dup+' duplicati saltati · ':''}${p.bad?p.bad+' righe senza data o importo validi':''}</span></div>
   ${nwl?`<p class="sm" style="margin:6px 0 2px">Verranno creati:</p><ul class="sm" style="margin:0;padding-left:20px">${nwl}</ul>`:''}
-  <div class="scroll" style="margin-top:10px"><table class="tb"><thead><tr><th>Data</th><th>Tipo</th><th>Importo</th><th>Categoria</th><th>Persona</th><th>Nota</th></tr></thead><tbody>${p.out.slice(0,6).map(x=>`<tr><td>${esc(fmtDay(x.date))}</td><td>${{in:'Entrata',out:'Uscita',tr:'Trasf.'}[x.type]}</td><td class="num ${x.type==='in'?'in':x.type==='out'?'out':''}">${esc(eur(x.amount))}</td><td>${esc(x.cat+(x.sub?' › '+x.sub:''))}</td><td>${esc(x.who)}</td><td>${esc(x.note)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="out sm">Indica almeno la colonna della data e quella dell’importo.</p>'}
+  <div class="scroll" style="margin-top:10px"><table class="tb"><thead><tr><th>Data</th><th>Tipo</th><th>Importo</th><th>Categoria</th><th>Persona</th><th>Nota</th></tr></thead><tbody>${p.out.slice(0,8).map(x=>`<tr><td>${esc(fmtDay(x.date))}</td><td>${{in:'Entrata',out:'Uscita',tr:'Trasf.'}[x.type]}</td><td class="num ${x.type==='in'?'in':x.type==='out'?'out':''}">${esc(eur(x.amount))}</td><td>${esc(x.parts?'Suddivisa: '+x.parts.map(q=>q.cat+(q.sub?' › '+q.sub:'')+' '+eur(q.amount)).join(', '):x.cat+(x.sub?' › '+x.sub:''))}</td><td>${esc(x.who)}</td><td>${esc(x.note||(x.parts||[]).map(q=>q.note).filter(Boolean).join(' / '))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="out sm">Indica almeno la colonna della data e quella dell’importo.</p>'}
   <div class="acts"><button class="btn" id="imx">Annulla</button><button class="btn pri" id="imgo" ${ok&&p.out.length?'':'disabled'}>Importa ${ok?p.out.length:0} movimenti</button></div></div>`}
-function dataTab(){return `<div class="grid">${driveCard()}${user?`<div class="p w"><div class="row"><span class="av" style="--c:#2747e8">${esc(ini(user.email))}</span><div class="g"><div class="t">${esc(user.email)}</div><div class="meta">Dati sincronizzati con Firebase · funziona anche offline</div></div><button class="btn" id="logout">Esci</button></div></div>`:''}<div class="p t"><h3>Esporta</h3><p class="mut sm">Il backup contiene tutto (conti, categorie, persone, metodi, budget, ricorrenti, movimenti) e si reimporta qui. Il CSV si apre con Excel o Fogli Google. Sul telefono si apre la condivisione: scegli <b>Drive</b> per salvarlo su Google Drive.</p>
+function dataTab(){return `<div class="grid">${driveCard()}<div class="p w"><div class="ph"><h3>Importa da aCar</h3><button class="btn" data-ac-open>Apri</button></div><p class="mut sm" style="margin:0">Rifornimenti, manutenzioni e spese dei veicoli esportati da aCar, abbinati alle spese già importate da Expense Manager.</p></div>${user?`<div class="p w"><div class="row"><span class="av" style="--c:#2747e8">${esc(ini(user.email))}</span><div class="g"><div class="t">${esc(user.email)}</div><div class="meta">Dati sincronizzati con Firebase · funziona anche offline</div></div><button class="btn" id="logout">Esci</button></div></div>`:''}<div class="p t"><h3>Esporta</h3><p class="mut sm">Il backup contiene tutto (conti, categorie, persone, metodi, budget, ricorrenti, movimenti) e si reimporta qui. Il CSV si apre con Excel o Fogli Google. Sul telefono si apre la condivisione: scegli <b>Drive</b> per salvarlo su Google Drive.</p>
   <div style="display:grid;gap:8px"><button class="btn pri" id="exjson">Backup completo (.json)</button><button class="btn" id="excsv">Tutti i movimenti (.csv)</button></div>
   <p class="mut sm">Consiglio: scarica un backup una volta al mese.</p></div>
   <div class="p e"><h3>Importa</h3><p class="mut sm" style="margin-bottom:12px">Un backup .json di questa app, oppure un file .csv: l’esportazione di Expense Manager, l’estratto conto della banca, o il CSV di questa app. Dal telefono puoi sceglierlo anche da Google Drive. Prima di importare vedi un’anteprima.</p>
@@ -590,7 +601,7 @@ async function flush(){const b=pend;pend=[];try{await Promise.all(b);return true
 async function readFile(f){if(!f)return;let txt;try{txt=await f.text()}catch(e){st.imp={err:'Impossibile leggere il file.'};return render()}
   if(/\.json$/i.test(f.name)||/^\s*\{/.test(txt)){try{const d=JSON.parse(txt);if(!d||typeof d!=='object'||!Object.keys(COLL).some(k=>d[k]&&typeof d[k]==='object'))throw 0;st.imp={kind:'json',name:f.name,data:d}}catch(e){st.imp={err:'Il file .json non è un backup di questa app.'}}return render()}
   const rows=parseCSV(txt);if(rows.length<2){st.imp={err:'Il file non contiene righe di dati.'};return render()}
-  const headers=rows[0].map(h=>h.trim());st.imp={kind:'csv',name:f.name,headers,rows:rows.slice(1),map:autoMap(headers),df:'auto',acc:accs().length?(st.f.acc||accs()[0][0]):'__new',dup:true};render()}
+  const headers=rows[0].map(h=>h.trim());const hn=headers.map(norm),em=hn.includes('split total')||(hn.includes('payee/payer')&&hn.includes('payment method'));st.imp={kind:'csv',name:f.name,headers,rows:rows.slice(1),map:autoMap(headers),df:'auto',em,rem:false,acc:accs().length?(st.f.acc||accs()[0][0]):'__new',dup:true};render()}
 async function doImport(){const I=st.imp;if(!I||I.busy)return;
   if(I.kind==='json'){const ids=/^[A-Za-z0-9_\-.~:@+]{1,200}$/,items=[];for(const k in COLL){const o=I.data[k];if(o&&typeof o==='object')for(const[id,v]of Object.entries(o))if(ids.test(id)&&id!=='.'&&id!=='..'&&v&&typeof v==='object'&&!Array.isArray(v))items.push([k,id,v])}
     items.sort((a,b)=>(a[0]==='tx')-(b[0]==='tx'));I.busy={done:0,total:items.length};render();let ok=0;
@@ -606,8 +617,9 @@ async function doImport(){const I=st.imp;if(!I||I.busy)return;
   const subAdd={};let ok=0,ts=Date.now();
   for(const x of p.out){const acc=x.acc?await ensure('acc',x.acc):defAcc,to=x.to?await ensure('acc',x.to):'',cat=x.cat?await ensure('cat',x.cat,x.type):'',who=await ensure('per',x.who),met=await ensure('met',x.met);
     if([acc,to,cat,who,met].includes(null))break;
-    if(cat&&x.sub){const c=S.cat[cat];if(!(c&&(c.subs||[]).includes(x.sub)))(subAdd[cat]=subAdd[cat]||new Set()).add(x.sub)}
-    if(!(await wput('tx',nid(),{type:x.type,amount:x.amount,date:x.date,acc,to,cat,sub:x.sub,who,met,note:x.note.slice(0,120),rec:'',ts:ts++})))break;
+    const addS=(c,sb)=>{if(c&&sb){const cc=S.cat[c]||newObj[c];if(!(cc&&(cc.subs||[]).includes(sb)))(subAdd[c]=subAdd[c]||new Set()).add(sb)}};addS(cat,x.sub);
+    let parts=null;if(x.parts){parts=[];for(const q of x.parts){const pc=q.cat?await ensure('cat',q.cat,x.type):'',pm=await ensure('met',q.met);if(pc===null||pm===null){parts=null;break}addS(pc,q.sub);parts.push({amount:q.amount,cat:pc,sub:q.sub,met:pm,note:(q.note||'').slice(0,120)})}if(!parts)break}
+    if(!(await wput('tx',nid(),{type:x.type,amount:x.amount,date:x.date,acc,to,cat,sub:x.sub,who,met,note:x.note.slice(0,120),rec:'',ts:ts++,...(parts?{parts}:{})})))break;
     ok++;I.busy.done=ok;if(ok%10===0)scheduleRender()}
   for(const[cid,set]of Object.entries(subAdd)){const c=S.cat[cid]||newObj[cid];if(c)await wput('cat',cid,{...c,subs:[...new Set([...(c.subs||[]),...set])].slice(0,60)})}
   await flush();if(!db)saveLocal();st.imp=null;toast(`Importati ${ok} movimenti su ${p.out.length}.`);render()}
@@ -635,6 +647,7 @@ const VK={fuel:'Rifornimento',serv:'Manutenzione',exp:'Altra spesa'},VKC={fuel:'
 const REMP={Revisione:[24,0],Bollo:[12,0],Assicurazione:[12,0],Tagliando:[12,15000],'Cambio gomme':[6,0],'Cambio olio':[12,10000],'Cinghia distribuzione':[60,100000],'Pastiglie freni':[0,40000]};
 const CARI='<svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M3 16v-3l2-5a2 2 0 0 1 2-1.3h10A2 2 0 0 1 19 8l2 5v3H3z"/><path d="M6 16v2M18 16v2"/><circle cx="7.5" cy="12.5" r=".8"/><circle cx="16.5" cy="12.5" r=".8"/></svg>';
 const vehs=()=>byName(S.veh);
+const vAmt=t=>t.v&&t.v.pi!=null&&Array.isArray(t.parts)&&t.parts[t.v.pi]?+t.parts[t.v.pi].amount||0:+t.amount||0;
 const unitOf=v=>(FUEL[v&&v.fuel]||FUEL.benzina)[1];
 const fmtKm=n=>Math.round(+n||0).toLocaleString('it-IT')+' km';
 const fmtQ=(q,v)=>(+q).toLocaleString('it-IT',{maximumFractionDigits:2})+' '+unitOf(v);
@@ -649,7 +662,7 @@ function kmIn(vid,r){const rd=odoReadings(vid);if(!rd.length)return 0;if(!r)retu
 function fuelSegs(vid){const f=vrecs(vid).filter(([,t])=>t.v.k==='fuel'&&+t.v.odo>0&&+t.v.q>0).sort((a,b)=>a[1].v.odo-b[1].v.odo),out=[];let last=null,acc=0;
   for(const[id,t]of f){const full=t.v.full!==false,odo=+t.v.odo,q=+t.v.q;if(last==null){if(full)last=odo;continue}acc+=q;if(full){const dist=odo-last;if(dist>0)out.push({id,date:t.date,dist,q:acc,cons:acc/dist*100});last=odo;acc=0}}
   return out}
-function vehStats(vid,r){const s={tot:0,fuel:0,serv:0,exp:0,q:0,km:kmIn(vid,r)};for(const[,t]of vrecs(vid))if(inR(t,r)){const a=+t.amount||0,k=VK[t.v.k]?t.v.k:'exp';s.tot+=a;s[k]+=a;if(k==='fuel')s.q+=+t.v.q||0}
+function vehStats(vid,r){const s={tot:0,fuel:0,serv:0,exp:0,q:0,km:kmIn(vid,r)};for(const[,t]of vrecs(vid))if(inR(t,r)){const a=vAmt(t),k=VK[t.v.k]?t.v.k:'exp';s.tot+=a;s[k]+=a;if(k==='fuel')s.q+=+t.v.q||0}
   const sg=fuelSegs(vid).filter(x=>inR(x,r)),sq=sg.reduce((a,x)=>a+x.q,0),sd=sg.reduce((a,x)=>a+x.dist,0);s.cons=sd?sq/sd*100:null;s.ppl=s.q?s.fuel/s.q:null;return s}
 const consTxt=(c,v)=>{if(c==null)return'—';const u=unitOf(v);return u==='l'?`${f1(c)} l/100 km · ${f1(100/c)} km/l`:`${f1(c)} ${u}/100 km`};
 function remStatus(vid,rm){const od=curOdo(vid),kpd=kmPerDay(vid),t=today(),parts=[];let lvl=0,days=null;
@@ -661,18 +674,18 @@ function vehDueRows(){const out=[];for(const[vid,v]of vehs())for(const rm of v.r
   out.sort((a,b)=>b[0].lvl-a[0].lvl||(a[0].days??1e9)-(b[0].days??1e9));
   return out.slice(0,5).map(([s,vid,v,rm])=>`<div class="lg"><button data-veh-go="${esc(vid)}"><span class="av" style="--c:${col(v.color)};width:32px;height:32px">${CARI}</span><span class="g"><span class="t" style="display:block">${esc(rm.name)} · ${esc(v.name)}</span><span class="meta ${s.lvl===2?'lvl-over':'lvl-soon'}">${esc(s.txt)}</span></span></button></div>`).join('')}
 function vRow(id,t,seg){const v=S.veh[t.v.id],k=VK[t.v.k]?t.v.k:'exp',u=unitOf(v);
-  const title=k==='fuel'?(t.v.q?`${fmtQ(t.v.q,v)}${t.amount&&t.v.q?' · '+eur(t.amount/t.v.q)+'/'+u:''}${t.v.full===false?' (parziale)':''}`:'Rifornimento'):k==='serv'?((t.v.items||[]).join(', ')||'Manutenzione'):(t.v.et||'Spesa');
+  const va=vAmt(t),title=k==='fuel'?(t.v.q?`${fmtQ(t.v.q,v)}${va&&t.v.q?' · '+eur(va/t.v.q)+'/'+u:''}${t.v.full===false?' (parziale)':''}`:'Rifornimento'):k==='serv'?((t.v.items||[]).join(', ')||'Manutenzione'):(t.v.et||'Spesa');
   const meta=[fmtDay(t.date),t.v.odo?fmtKm(t.v.odo):'',t.note||'',seg?'consumo '+consTxt(seg.cons,v):''].filter(Boolean).join(' · ');
-  return `<div class="row"><span class="av" style="--c:${VKC[k]}">${esc(VK[k][0])}</span><div class="g"><div class="t">${esc(title)}</div><div class="meta"><span>${esc(meta)}</span>${t.parts&&t.parts.length>1?'<span class="tag">suddivisa</span>':''}</div></div><span class="num out">−${esc(eur(t.amount))}</span><button class="ibtn" data-edit-tx="${esc(id)}" aria-label="Modifica">${PEN}</button></div>`}
-function vVeh(){const vl=vehs();
-  const head=`<div class="ph" style="margin-bottom:12px"><h2>Veicoli</h2><button class="btn pri" data-new="veh">+ Veicolo</button></div>`;
-  if(!vl.length)return head+`<div class="hero" style="max-width:720px"><div class="lbl">Auto, moto, scooter</div><div class="big" style="font-size:clamp(26px,5vw,38px)">Tieni sotto controllo i tuoi veicoli</div><p style="position:relative;z-index:1;opacity:.92;max-width:540px">Registra rifornimenti, tagliandi, assicurazione e bollo: l’app calcola consumi e costo al chilometro e ti avvisa delle scadenze. Ogni spesa entra anche nei movimenti del conto.</p><button class="btn" data-new="veh" style="position:relative;z-index:1">Aggiungi un veicolo</button></div>`;
+  return `<div class="row"><span class="av" style="--c:${VKC[k]}">${esc(VK[k][0])}</span><div class="g"><div class="t">${esc(title)}</div><div class="meta"><span>${esc(meta)}</span>${t.parts&&t.parts.length>1?`<span class="tag">${t.v.pi!=null?'parte di '+esc(eur(t.amount)):'suddivisa'}</span>`:''}</div></div><span class="num out">−${esc(eur(va))}</span><button class="ibtn" data-edit-tx="${esc(id)}" aria-label="Modifica">${PEN}</button></div>`}
+function vVeh(){if(st.ac)return acPanel();if(st.lk)return lkPanel();const vl=vehs();
+  const head=`<div class="ph" style="margin-bottom:12px"><h2>Veicoli</h2><div class="acts" style="margin:0"><button class="btn" data-ac-open>Importa da aCar</button>${vl.length?'<button class="btn" data-lk-open>Collega dalle note</button>':''}<button class="btn pri" data-new="veh">+ Veicolo</button></div></div>`;
+  if(!vl.length)return head+`<div class="hero" style="max-width:720px"><div class="lbl">Auto, moto, scooter</div><div class="big" style="font-size:clamp(26px,5vw,38px)">Tieni sotto controllo i tuoi veicoli</div><p style="position:relative;z-index:1;opacity:.92;max-width:540px">Registra rifornimenti, tagliandi, assicurazione e bollo: l’app calcola consumi e costo al chilometro e ti avvisa delle scadenze. Ogni spesa entra anche nei movimenti del conto.</p><div class="qa"><button class="btn" data-new="veh">Aggiungi un veicolo</button><button class="btn" data-ac-open>Importa da aCar</button></div></div>`;
   if(!S.veh[st.veh])st.veh=vl[0][0];const vid=st.veh,v=S.veh[vid],r=range(st.per,st.a),s=vehStats(vid,r),od=curOdo(vid),kpd=kmPerDay(vid),u=unitOf(v);
   const segs=fuelSegs(vid),segMap=Object.fromEntries(segs.map(x=>[x.id,x])),recs=vrecs(vid).filter(([,t])=>inR(t,r)).reverse();
   const rem=(v.rem||[]).map(rm=>[rm,remStatus(vid,rm)]).sort((a,b)=>b[1].lvl-a[1].lvl||(a[1].days??1e9)-(b[1].days??1e9));
   const ls=segs.slice(-12),cmx=Math.max(...ls.map(x=>x.cons),1);
   const end=st.per==='all'?today():(r?r[1]:today()),ms=[];for(let k=11;k>=0;k--){const m=addMonths(end.slice(0,7)+'-01',-k).slice(0,7);ms.push(m)}
-  const mt=ms.map(m=>{const o={fuel:0,serv:0,exp:0};for(const[,t]of vrecs(vid))if(t.date.startsWith(m))o[VK[t.v.k]?t.v.k:'exp']+=+t.amount||0;return o}),mmx=Math.max(1,...mt.map(o=>o.fuel+o.serv+o.exp));
+  const mt=ms.map(m=>{const o={fuel:0,serv:0,exp:0};for(const[,t]of vrecs(vid))if(t.date.startsWith(m))o[VK[t.v.k]?t.v.k:'exp']+=vAmt(t);return o}),mmx=Math.max(1,...mt.map(o=>o.fuel+o.serv+o.exp));
   const kp=(l,val,sub)=>`<div><small class="mut">${l}</small><b class="num">${val}</b><small>${sub||'&nbsp;'}</small></div>`;
   return head+(vl.length>1?`<div class="ctl"><div class="seg" role="group" aria-label="Veicolo">${vl.map(([id,x])=>`<button data-veh="${esc(id)}" aria-pressed="${id===vid}">${esc(x.name)}</button>`).join('')}</div></div>`:'')+periodCtl()+`<div class="grid">
   <div class="hero"><div class="lbl">${esc([v.model,v.year,v.plate].filter(Boolean).join(' · ')||(FUEL[v.fuel]||FUEL.benzina)[0])}</div>
@@ -711,7 +724,7 @@ function vehTxForm(){const d=draft,v=S.veh[d.vid]||{},u=unitOf(v),last=curOdo(d.
   ${d.k==='fuel'?`<div class="three"><div><label for="v_q">Quantità (${u})</label><input id="v_q" inputmode="decimal" value="${esc(fi(d.q))}" autofocus></div><div><label for="v_ppl">Prezzo €/${u}</label><input id="v_ppl" inputmode="decimal" value="${esc(fi(d.ppl))}"></div><div><label for="v_am">Importo (€)</label>${amt}</div></div>
   <p class="sm mut" style="margin:6px 0 0">Scrivi due valori su tre: il terzo si calcola da solo.</p>
   <label class="chk"><input type="checkbox" id="v_full" ${d.full!==false?'checked':''}> Pieno (serve per calcolare i consumi)</label>`:''}
-  ${d.k==='serv'?`<span class="fl">Interventi</span><div class="chips2">${SERV.map(s=>`<label class="ck"><input type="checkbox" name="v_it" value="${esc(s)}" ${(d.items||[]).includes(s)?'checked':''}><span>${esc(s)}</span></label>`).join('')}</div>`:''}
+  ${d.k==='serv'?`<span class="fl">Interventi</span><div class="chips2">${[...SERV,...(d.items||[]).filter(x=>!SERV.includes(x))].map(s=>`<label class="ck"><input type="checkbox" name="v_it" value="${esc(s)}" ${(d.items||[]).includes(s)?'checked':''}><span>${esc(s)}</span></label>`).join('')}</div>`:''}
   ${d.k==='exp'?`<label for="v_et">Tipo di spesa</label><select id="v_et">${opts(Object.keys(EXPT).map(k=>[k,k]),d.et)}</select>`:''}
   ${d.k!=='fuel'?`<label for="v_am">Importo (€)</label>${amt}`:''}
   <div class="two"><div><label for="v_ac">Conto</label><select id="v_ac">${opts(accs().map(([id,a])=>[id,a.name]),d.acc)}</select></div><div><label for="v_me">Metodo di pagamento</label><select id="v_me"><option value="">—</option>${opts(ml,d.met)}</select></div></div>
@@ -795,7 +808,299 @@ function driveCard(){if(!user)return'';const s=dGet();return `<div class="p w"><
   ${s.err?`<p class="out sm">Ultimo tentativo non riuscito: ${esc(s.err)}</p>`:''}
   <p class="mut sm">Google chiede un tocco per collegarsi a Drive: quando il backup è dovuto compare in alto “Esegui ora”. Se ti sei già collegato nell’ultima ora, parte da solo.</p></div>`}
 
-const VIEWS={riepilogo:vHome,movimenti:vTx,veicoli:vVeh,report:vReport,ricorrenti:vRec,elenchi:vLists};
+/* ---------- importazione da aCar ---------- */
+const SVC_EN=[[/oil change|^oil$/,'Cambio olio'],[/filter/,'Filtri'],[/tire rotation|tyre|tire/,'Pneumatici'],[/brake/,'Freni'],[/battery/,'Batteria'],[/inspection/,'Revisione'],[/timing belt/,'Distribuzione'],[/air condition|a\/c/,'Climatizzatore'],[/registration/,'Bollo'],[/insurance/,'Assicurazione'],[/toll/,'Pedaggio'],[/parking/,'Parcheggio'],[/wash/,'Lavaggio'],[/fine|ticket/,'Multa']];
+const trSvc=n=>{const k=norm(n);for(const[re,it]of SVC_EN)if(re.test(k))return it;return n};
+const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const fmtY=s=>pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'});
+const acDate=s=>{const m=String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?mk(+m[3],+m[1],+m[2]):''};
+const kel=(el,tag)=>{if(el)for(const c of el.children)if(c.tagName===tag)return c;return null};
+const kid=(el,tag)=>{const c=kel(el,tag);return c?c.textContent.trim():''};
+const kids=(el,tag)=>{const c=kel(el,tag);return c?[...c.children]:[]};
+async function unzip(buf){const dv=new DataView(buf),u8=new Uint8Array(buf),out=[];let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('Archivio non valido');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)break;const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(!/\.xml$/i.test(name))continue;
+    const ln=dv.getUint16(lo+26,true),lx=dv.getUint16(lo+28,true),data=u8.subarray(lo+30+ln+lx,lo+30+ln+lx+csz);let bytes;
+    if(meth===0)bytes=data;else if(meth===8){if(typeof DecompressionStream==='undefined')throw new Error('Questo browser non sa aprire gli archivi: estrai i file .xml e sceglili');bytes=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}else continue;
+    out.push({name,text:new TextDecoder().decode(bytes)})}
+  return out}
+function acParse(files){const veh=[],names={};
+  for(const f of files){const d=new DOMParser().parseFromString(f.text,'application/xml');if(d.getElementsByTagName('parsererror').length)continue;const root=d.documentElement,rn=root.tagName.toLowerCase();
+    if(rn==='vehicles'){for(const v of root.children){if(v.tagName!=='vehicle')continue;const act=el=>{const sm=kel(el,'sync-metadata');return!sm||kid(sm,'active')!=='false'},recs=[];
+      for(const f of kids(v,'fillup-records'))if(act(f))recs.push({rid:'f'+(f.getAttribute('id')||recs.length),k:'fuel',date:acDate(kid(f,'date')),odo:+kid(f,'odometer-reading')||null,q:+kid(f,'volume')||null,ppl:+kid(f,'price-per-volume-unit')||null,amount:Math.round((+kid(f,'total-cost')||0)*100)/100,full:kid(f,'partial')!=='true',place:kid(f,'place-name'),notes:kid(f,'notes')});
+      for(const e of kids(v,'event-records'))if(act(e)){const ty=kid(e,'type');recs.push({rid:'e'+(e.getAttribute('id')||recs.length),k:ty==='service'?'serv':ty==='sold'?'sold':'exp',type:ty,date:acDate(kid(e,'date')),odo:+kid(e,'odometer-reading')||null,amount:Math.round((+kid(e,'total-cost')||0)*100)/100,sub:kids(e,'subtypes').map(s=>s.getAttribute('id')||s.textContent.trim()).filter(Boolean),place:kid(e,'place-name'),notes:kid(e,'notes')})}
+      veh.push({xid:v.getAttribute('id')||String(veh.length),name:kid(v,'name')||kid(v,'model')||'Veicolo',model:[kid(v,'make'),kid(v,'model'),kid(v,'sub-model')].filter(Boolean).join(' '),year:kid(v,'year'),plate:kid(v,'license-plate').toUpperCase(),recs:recs.filter(r=>r.date).sort((a,b)=>a.date<b.date?-1:1),trips:kids(v,'trip-records').length})}}
+    else{const px=/expense/.test(rn)?'e:':'s:';for(const el of root.getElementsByTagName('*')){const id=el.getAttribute('id'),n=id&&kid(el,'name');if(n)names[px+id]=trSvc(n)}}}
+  return{veh,names}}
+async function acOpenFiles(fl){const files=[];try{for(const f of fl){if(/\.(abp|zip)$/i.test(f.name)){files.push(...await unzip(await f.arrayBuffer()))}else files.push({name:f.name,text:await f.text()})}}
+  catch(e){st.ac={err:String(e.message||e)};return render()}
+  const data=acParse(files);if(!data.veh.length){st.ac={err:'Nel file non ci sono veicoli di aCar. Scegli vehicles.xml o il backup completo.'};return render()}
+  const map={},nm2={};for(const v of data.veh){const ex=vehs().find(([,x])=>(v.plate&&x.plate===v.plate)||norm(x.name)===norm(v.name));map[v.xid]=ex?ex[0]:'__new';
+    for(const r of v.recs)for(const s of r.sub||[]){const key=(r.k==='serv'?'s:':'e:')+s;if(!(key in nm2))nm2[key]=data.names[key]||''}}
+  const L=getL();st.ac={files:files.map(f=>f.name),data,map,names:nm2,tol:3,acc:S.acc[L.acc]?L.acc:(accs()[0]||[''])[0],met:'',who:'',sold:false};render()}
+function acPlan(){const A=st.ac,rows=[],used=new Set(),byC=new Map();
+  for(const[id,t]of Object.entries(S.tx)){if(!t.date)continue;const c=Math.round((+t.amount||0)*100);if(!byC.has(c))byC.set(c,[]);byC.get(c).push([id,t])}
+  const srcs=new Set(Object.values(S.tx).filter(t=>t.v&&t.v.src).map(t=>t.v.src));
+  for(const v of A.data.veh){const vid=A.map[v.xid],al=[v.name,...(vid&&S.veh[vid]?[S.veh[vid].name]:[])].map(norm);
+    for(const r of v.recs){if(r.k==='sold'&&!A.sold)continue;const src='acar:'+(v.plate||norm(v.name))+':'+r.rid;
+      if(!(r.amount>0)){rows.push({v,r,src,st:'empty'});continue}if(srcs.has(src)){rows.push({v,r,src,st:'skip'});continue}
+      let best=null,bs=-1e9;for(const[id,t]of byC.get(Math.round(r.amount*100))||[]){if(used.has(id))continue;if(t.type!==(r.k==='sold'?'in':'out'))continue;if(t.v&&(t.v.src||(vid&&t.v.id!==vid)))continue;
+        const dd=Math.abs(dayDiff(r.date,t.date));if(dd>A.tol)continue;const tx=norm([t.note,...(t.parts||[]).map(p=>p.note)].join(' '));let sc=-dd*2;if(!dd)sc+=3;if(al.some(a=>a&&tx.includes(a)))sc+=3;if(r.odo&&tx.replace(/[.\s']/g,'').includes(String(Math.round(r.odo))))sc+=4;if(sc>bs){bs=sc;best=id}}
+      if(best){used.add(best);rows.push({v,r,src,st:'match',tx:best})}else rows.push({v,r,src,st:'new'})}}
+  return rows}
+const acItems=r=>(r.sub||[]).map(s=>(st.ac.names[(r.k==='serv'?'s:':'e:')+s]||'').trim()).filter(Boolean);
+function acDesc(r){if(r.k==='fuel')return[r.q?f1(r.q)+' l':'',r.ppl?eur(r.ppl)+'/l':'',r.full?'pieno':'parziale'].filter(Boolean).join(' · ');if(r.k==='sold')return'Vendita del veicolo';const it=acItems(r);return(r.k==='serv'?'Manutenzione':'Spesa')+(it.length?': '+it.join(', '):'')}
+function acPanel(){const A=st.ac,close='<button class="btn" id="ac_x">Chiudi</button>';
+  const head=`<div class="ph" style="margin-bottom:12px"><h2>Importa da aCar</h2>${close}</div>`;
+  const pick=`<label class="btn" for="acfile" style="display:inline-grid;place-items:center;margin:0;color:var(--ink)">${A&&A.data?'Scegli altri file…':'Scegli il file di aCar…'}</label><input type="file" id="acfile" multiple accept=".xml,.abp,.zip,text/xml,application/xml,application/zip" style="position:absolute;opacity:0;width:1px;height:1px">`;
+  const intro=`<div class="p w"><p style="margin-top:0">Importa rifornimenti, manutenzioni e spese esportati da aCar. Le spese già registrate (per esempio quelle importate da Expense Manager) vengono <b>riconosciute dall’importo e dalla data</b> e completate con i dati del veicolo, senza creare doppioni.</p><p class="mut sm">Usa il file <b>vehicles.xml</b> esportato da aCar, oppure l’intero backup (.abp o .zip): se nel backup ci sono anche i tipi di intervento, i loro nomi si compilano da soli. Importare due volte lo stesso file non crea doppioni.</p>${pick}${A&&A.err?`<p class="out">${esc(A.err)}</p>`:''}</div>`;
+  if(!A||!A.data)return head+intro;
+  if(A.busy)return head+`<div class="p w"><b>Importazione in corso… ${A.busy.done} / ${A.busy.total}</b><div class="prog" style="margin-top:8px"><i style="width:${(A.busy.done/Math.max(1,A.busy.total)*100).toFixed(1)}%"></i></div><p class="mut sm">Tieni aperta la pagina fino alla fine.</p></div>`;
+  const rows=acPlan(),cnt=s=>rows.filter(x=>x.st===s).length,keys=Object.keys(A.names).sort((a,b)=>a.localeCompare(b,'it',{numeric:true}));
+  const kc={};for(const v of A.data.veh)for(const r of v.recs)for(const s of r.sub||[]){const k=(r.k==='serv'?'s:':'e:')+s;kc[k]=(kc[k]||0)+1}
+  const hasSold=A.data.veh.some(v=>v.recs.some(r=>r.k==='sold')),stl={match:['abbinata','var(--in)'],new:['nuova','var(--acc)'],skip:['già importata','var(--mut)'],empty:['senza importo','var(--mut)']};
+  return head+intro+`<div class="grid">
+  <div class="p w"><h3>Veicoli nel file</h3>${A.data.veh.map(v=>{const c=k=>v.recs.filter(r=>r.k===k).length,d=v.recs.length?fmtY(v.recs[0].date)+' – '+fmtY(v.recs[v.recs.length-1].date):'';
+    return `<div class="row" style="flex-wrap:wrap"><span class="av" style="--c:#2747e8">${CARI}</span><div class="g" style="min-width:180px"><div class="t">${esc(v.name)}${v.plate?' · '+esc(v.plate):''}</div><div class="meta">${esc([v.model,v.year].filter(Boolean).join(' '))} · ${c('fuel')} rifornimenti, ${c('serv')} manutenzioni, ${c('exp')} spese${v.trips?`, ${v.trips} viaggi (non importati)`:''}${d?' · '+esc(d):''}</div></div>
+    <div style="min-width:200px;flex:1"><label for="ac_v_${esc(v.xid)}" style="margin:4px 0">Importa in</label><select id="ac_v_${esc(v.xid)}">${opts([...vehs().map(([id,x])=>[id,x.name]),['__new','Nuovo veicolo «'+v.name+'»']],A.map[v.xid])}</select></div></div>`}).join('')}</div>
+  ${keys.length?`<div class="p w"><h3>Tipi di intervento e di spesa</h3><p class="mut sm" style="margin-top:0">${keys.some(k=>!A.names[k])?'aCar esporta solo un numero per ogni tipo: scrivi il nome che corrisponde (lo trovi aprendo l’intervento in aCar), oppure aggiungi il backup completo. Quelli lasciati vuoti diventano “Altro”.':'Nomi letti dal backup di aCar: puoi correggerli.'}</p><div class="mp">${keys.map(k=>`<div><label for="ac_n_${esc(k.replace(':','_'))}">${k[0]==='s'?'Intervento':'Spesa'} n. ${esc(k.slice(2))} · ${kc[k]||0} volt${kc[k]===1?'a':'e'}</label><input id="ac_n_${esc(k.replace(':','_'))}" list="${k[0]==='s'?'ac_sl':'ac_el'}" value="${esc(A.names[k])}" placeholder="es. ${k[0]==='s'?'Tagliando':'Bollo'}"></div>`).join('')}</div><datalist id="ac_sl">${SERV.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><datalist id="ac_el">${Object.keys(EXPT).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>`:''}
+  <div class="p w"><h3>Abbinamento con le spese già registrate</h3><p class="mut sm" style="margin-top:0">Una spesa di aCar viene abbinata a un movimento esistente con lo stesso importo e una data vicina; a parità, vince quello che nella nota ha il nome del veicolo o i km. Il movimento abbinato mantiene conto, categoria, metodo e persona, e riceve i dati del veicolo.</p>
+   <div class="mp"><div><label for="ac_tol">Differenza di data ammessa</label><select id="ac_tol">${opts([['0','Stesso giorno'],['1','± 1 giorno'],['3','± 3 giorni'],['7','± 7 giorni']],String(A.tol))}</select></div>
+   <div><label for="ac_acc">Conto per le spese nuove</label><select id="ac_acc">${opts(accs().map(([id,a])=>[id,a.name]),A.acc)}</select></div>
+   <div><label for="ac_met">Metodo per le spese nuove</label><select id="ac_met"><option value="">—</option>${opts(byName(S.met).map(([id,p])=>[id,p.name]),A.met)}</select></div>
+   <div><label for="ac_who">Pagato da (spese nuove)</label><select id="ac_who"><option value="">—</option>${opts(byName(S.per).map(([id,p])=>[id,p.name]),A.who)}</select></div></div>
+   ${hasSold?`<label class="chk"><input type="checkbox" id="ac_sold" ${A.sold?'checked':''}> Importa anche la vendita del veicolo come entrata</label>`:''}</div>
+  <div class="p w"><div class="tot" style="box-shadow:none;background:var(--soft);margin:0 0 10px"><span><b>${cnt('match')}</b> abbinate a spese esistenti · <b>${cnt('new')}</b> nuove</span><span class="mut sm">${cnt('skip')?cnt('skip')+' già importate · ':''}${cnt('empty')?cnt('empty')+' senza importo (saltate)':''}</span></div>
+   <div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Veicolo</th><th>Dettaglio</th><th>Km</th><th>Importo</th><th>Esito</th></tr></thead><tbody>${rows.slice().reverse().slice(0,40).map(x=>{const t=x.tx&&S.tx[x.tx];return `<tr><td>${esc(fmtY(x.r.date))}</td><td>${esc(x.v.name)}</td><td>${esc(acDesc(x.r))}</td><td class="num">${x.r.odo?esc(fmtKm(x.r.odo)):''}</td><td class="num">${esc(eur(x.r.amount))}</td><td style="text-align:left"><span class="tag" style="color:${stl[x.st][1]}">${stl[x.st][0]}</span>${t?`<div class="meta">${esc(fmtY(t.date)+' · '+(t.note||catName(t)))}</div>`:''}</td></tr>`}).join('')}</tbody></table></div>${rows.length>40?`<p class="mut sm">Mostrate le 40 più recenti su ${rows.length}.</p>`:''}
+   <div class="acts"><button class="btn" id="ac_x2">Annulla</button><button class="btn pri" id="ac_go" ${cnt('match')+cnt('new')&&A.acc?'':'disabled'}>Importa ${cnt('match')+cnt('new')} spese</button></div></div></div>`}
+async function acImport(){const A=st.ac;if(!A||A.busy)return;const rows=acPlan().filter(x=>x.st==='match'||x.st==='new');A.busy={done:0,total:rows.length};render();
+  const vmap={};for(const v of A.data.veh){let id=A.map[v.xid];if(id==='__new'||!S.veh[id]){id=nid();let name=v.name;if(vehs().some(([,x])=>norm(x.name)===norm(name)))name+=v.plate?' '+v.plate:' (aCar)';
+      if(!(await wput('veh',id,{name,model:v.model,plate:v.plate,year:v.year,fuel:'benzina',odo0:0,date0:today(),acc:A.acc,note:'Importato da aCar',color:freeCol('veh'),rem:[]})))return acStop();S.veh[id]=S.veh[id]||{name,fuel:'benzina'}}vmap[v.xid]=id}
+  const tc=trCat(),subs=new Set();let ok=0,ts=Date.now();
+  for(const x of rows){const r=x.r,vid=vmap[x.v.xid],veh=S.veh[vid];let doc;
+    if(r.k==='sold'){const base=x.tx?S.tx[x.tx]:null,ic=(cats('in').find(([,c])=>/altre/i.test(c.name))||cats('in')[0]||[''])[0];
+      doc=base?{...base,note:base.note||'Vendita '+x.v.name}:{type:'in',amount:r.amount,date:r.date,acc:A.acc,to:'',cat:ic,sub:'',who:A.who,met:A.met,note:'Vendita '+x.v.name,rec:'',ts:ts++}}
+    else{const k=r.k,it=acItems(r),vo={id:vid,k,odo:r.odo?Math.round(r.odo):null,src:x.src};let et='';
+      if(k==='fuel'){vo.q=r.q;vo.full=r.full}else if(k==='serv')vo.items=it.length?it:['Altro'];else{et=it[0]||'Altro';vo.et=et}
+      if(x.tx){const t=S.tx[x.tx];doc={...JSON.parse(JSON.stringify(t)),v:vo};if(!doc.note&&(r.place||r.notes))doc.note=r.notes||r.place}
+      else{const sub=kindSub(k,et,veh);if(sub)subs.add(sub);doc={type:'out',amount:r.amount,date:r.date,acc:A.acc,to:'',cat:tc,sub,who:A.who,met:A.met,note:r.notes||r.place||'',rec:'',ts:ts++,v:vo}}}
+    if(!(await wput('tx',x.tx||nid(),doc)))return acStop();ok++;A.busy.done=ok;if(ok%10===0)scheduleRender()}
+  const c=S.cat[tc];if(c&&subs.size){const ns=[...subs].filter(s=>!(c.subs||[]).includes(s));if(ns.length)await wput('cat',tc,{...c,subs:[...(c.subs||[]),...ns].slice(0,60)})}
+  await flush();if(!db)saveLocal();st.ac=null;st.veh=Object.values(vmap)[0]||st.veh;st.per='all';
+  const done=new Set(rows.map(x=>x.tx).filter(Boolean)),cand=lkRows().filter(x=>!done.has(x.id));if(cand.length){lkInit();toast(`Importate ${ok} spese da aCar. Trovate ${cand.length} altre spese da collegare dalle note.`)}else toast(`Importate ${ok} spese da aCar.`);render()}
+function acStop(){if(st.ac)st.ac.busy=null;render();return false}
+
+/* ---------- collegare le spese dalle note (Expense Manager) ---------- */
+const SKW=[[/taglian/,'Tagliando'],[/olio/,'Cambio olio'],[/filtr/,'Filtri'],[/cambio gomm|gomme (invern|estiv)|stagional/,'Cambio gomme stagionale'],[/gomm|pneumat/,'Pneumatici'],[/fren|pastigl|dischi/,'Freni'],[/batter/,'Batteria'],[/revision/,'Revisione'],[/clima|condizionat/,'Climatizzatore'],[/distribuz|cinghi/,'Distribuzione'],[/carrozz|paraurt|ammacc/,'Carrozzeria'],[/officin|meccanic|riparaz|ricambi|lampad|tergicrist|spazzol/,'Altro']];
+const EKW=[[/assicuraz|polizza|\brca\b/,'Assicurazione'],[/\bbollo\b/,'Bollo'],[/pedagg|autostrad|telepass/,'Pedaggio'],[/parchegg|\bsosta\b|strisce blu/,'Parcheggio'],[/lavagg/,'Lavaggio'],[/\bmulta\b|contravv|sanzion/,'Multa']];
+const FKW=/benzin|gasolio|diesel|carburant|riforniment|\bpieno\b|\bgpl\b|metano|ricarica/;
+const aliases=vid=>String((st.lk&&st.lk.alias[vid])??(S.veh[vid]&&S.veh[vid].name)??'').split(',').map(s=>s.trim()).filter(s=>s.length>=2);
+function parseVNote(text,alias,t,amt,ctx){amt=amt??t.amount;ctx=ctx||t;let rest=' '+text+' ';const re=new RegExp('(^|[^\\p{L}\\p{N}])'+escRe(alias)+'(?=$|[^\\p{L}\\p{N}])','iu');if(!re.test(rest))return null;rest=rest.replace(re,' ');
+  let odo=null,ppl=null;rest=rest.replace(/(\d{1,3}(?:[.'\s]\d{3})+|\d+)(?:[.,](\d+))?/g,(m,a,b)=>{const ia=a.replace(/[.'\s]/g,'');
+    if(b!=null&&/^\d$/.test(a)&&b.length>=1&&b.length<=3){const v=+(a+'.'+b);if(v>=0.3&&v<4&&ppl==null){ppl=v;return' '}}
+    if(b==null&&/^\d\.\d{3}$/.test(a)&&ppl==null){const v=+a;if(v>=0.3&&v<4){ppl=v;return' '}}
+    if(b==null&&/^(19|20)\d\d$/.test(ia))return' ';
+    const n=+(ia+(b!=null&&b.length!==3?'':b||''));if(odo==null&&n>=100&&n<3e6){odo=n;return' '}return' '});
+  const w=norm(rest+' '+(ctx.sub||'')+' '+nm('cat',ctx.cat,''));let k,items=[],et='';
+  const e=EKW.find(([r])=>r.test(w)),sv=SKW.filter(([r])=>r.test(w)).map(x=>x[1]);
+  if(ppl!=null||(!e&&!sv.length&&FKW.test(w)))k='fuel';else if(e&&!sv.length){k='exp';et=e[1]}else if(sv.length){k='serv';items=[...new Set(sv)];if(items.length>1)items=items.filter(x=>x!=='Altro');if(items.includes('Cambio gomme stagionale'))items=items.filter(x=>x!=='Pneumatici')}else if(FKW.test(w))k='fuel';else{k='exp';et='Altro'}
+  return{k,odo,ppl,q:k==='fuel'&&ppl?Math.round(amt/ppl*100)/100:null,items,et}}
+function lkRows(){const out=[];const vl=vehs();if(!vl.length)return out;
+  for(const[id,t]of txs()){if(t.type!=='out'||t.v)continue;const sp=Array.isArray(t.parts)&&t.parts.length>1;let hit=null;
+    for(const[vid]of vl){const al=aliases(vid);
+      if(sp){for(let i=0;i<t.parts.length&&!hit;i++){const q=t.parts[i],own=[q.note,q.sub].filter(Boolean).join(' ');if(!own)continue;for(const a of al){if(!parseVNote(own,a,t,q.amount,q))continue;const text=[t.note,q.note,q.sub].filter(Boolean).join(' ');const p=parseVNote(text,a,t,q.amount,q);if(p){hit={id,t,vid,p,text,pi:i,amt:q.amount};break}}}}
+      if(!hit){const text=[t.note,sp?'':t.sub,...(sp?t.parts.map(q=>q.note):[])].filter(Boolean).join(' ');for(const a of al){const p=parseVNote(text,a,t);if(p){hit={id,t,vid,p,text,pi:null,amt:+t.amount};break}}}
+      if(hit)break}
+    if(hit)out.push(hit)}
+  return out}
+const VSUBX=/^(carburante|manutenzione|assicurazione( auto)?|bollo|revisione|pedaggi|parcheggio|mezzi pubblici|lavaggio|multe|accessori|ricarica elettrica|altro|varie)$/;
+function vehSuggest(){const have=new Set(vehs().map(([,v])=>norm(v.name))),out=new Set();for(const c of Object.values(S.cat))if(c.kind==='out'&&/auto|veicol|moto|macchin|trasport/i.test(c.name))for(const sb of c.subs||[]){const n=norm(sb);if(n.length>=2&&!/^\d+$/.test(n)&&!VSUBX.test(n)&&!have.has(n))out.add(sb)}return[...out].slice(0,8)}
+function lkInit(){st.lk={alias:{},full:true,off:{}};for(const[vid,v]of vehs())st.lk.alias[vid]=v.name;location.hash='#veicoli'}
+function lkDesc(p,vid){const v=S.veh[vid];return[VK[p.k],p.k==='serv'?p.items.join(', '):p.k==='exp'?p.et:'',p.odo?fmtKm(p.odo):'',p.ppl?eur(p.ppl)+'/'+unitOf(v):'',p.q?fmtQ(p.q,v):''].filter(Boolean).join(' · ')}
+function lkPanel(){const L=st.lk,head=`<div class="ph" style="margin-bottom:12px"><h2>Collega spese dalle note</h2><button class="btn" id="lk_x">Chiudi</button></div>`;
+  if(L.busy)return head+`<div class="p w"><b>Collegamento in corso… ${L.busy.done} / ${L.busy.total}</b><div class="prog" style="margin-top:8px"><i style="width:${(L.busy.done/Math.max(1,L.busy.total)*100).toFixed(1)}%"></i></div></div>`;
+  for(const[vid,v]of vehs())if(L.alias[vid]==null)L.alias[vid]=v.name;const rows=lkRows(),sel=rows.filter(x=>!L.off[x.id]);
+  return head+`<div class="grid"><div class="p w"><p style="margin-top:0">Cerca nelle note dei movimenti non ancora collegati (per esempio quelli importati da Expense Manager) il nome del veicolo, poi i <b>km</b> e il <b>prezzo al litro</b> oppure l’<b>intervento</b> (tagliando, cambio gomme…), e collega quelle spese al veicolo. Conto, categoria e metodo del movimento restano invariati.</p>
+   <div class="mp">${vehs().map(([vid,v])=>`<div><label for="lk_a_${esc(vid)}">Parole che indicano «${esc(v.name)}»</label><input id="lk_a_${esc(vid)}" value="${esc(L.alias[vid]??v.name)}" placeholder="es. ${esc(v.name)}, Punto"></div>`).join('')}</div>
+   <p class="mut sm">Separa più parole con la virgola (per esempio il nome che usi in Expense Manager e il modello). Vengono cercate nella nota e nella sottocategoria; in una spesa suddivisa viene collegata solo la riga del veicolo.</p>
+   ${vehSuggest().length?`<p class="sm" style="margin-bottom:6px">Sottocategorie che sembrano veicoli non ancora creati:</p><div class="acts" style="margin:0">${vehSuggest().map(n=>`<button class="btn" data-mkveh="${esc(n)}">+ Crea «${esc(n)}»</button>`).join('')}</div>`:''}
+   <label class="chk"><input type="checkbox" id="lk_full" ${L.full?'checked':''}> Considera i rifornimenti come pieni (serve per calcolare i consumi)</label></div>
+  <div class="p w"><div class="tot" style="box-shadow:none;background:var(--soft);margin:0 0 10px"><span><b>${sel.length}</b> spese selezionate su ${rows.length} trovate</span>${rows.length?'<button class="btn" id="lk_all" style="min-height:36px">Seleziona tutte / nessuna</button>':''}</div>
+   ${rows.length?`<div class="scroll"><table class="tb"><thead><tr><th></th><th>Data</th><th>Nota originale</th><th>Importo</th><th>Veicolo</th><th>Interpretazione</th></tr></thead><tbody>${rows.map(x=>`<tr><td><input type="checkbox" id="lk_r_${esc(x.id)}" ${L.off[x.id]?'':'checked'} style="width:22px;min-height:22px" aria-label="Collega"></td><td>${esc(fmtY(x.t.date))}</td><td style="text-align:left;white-space:normal;min-width:160px">${esc(x.text)}</td><td class="num">${esc(eur(x.amt))}${x.pi!=null?`<div class="meta">riga di ${esc(eur(x.t.amount))}</div>`:''}</td><td>${esc(S.veh[x.vid].name)}</td><td style="text-align:left;white-space:normal;min-width:180px">${esc(lkDesc(x.p,x.vid))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nessun movimento non collegato contiene nella nota il nome di un veicolo. Controlla le parole qui sopra.</div>'}
+   <div class="acts"><button class="btn" id="lk_x2">Annulla</button><button class="btn pri" id="lk_go" ${sel.length?'':'disabled'}>Collega ${sel.length} spese</button></div></div></div>`}
+async function lkApply(){const L=st.lk;if(!L||L.busy)return;const rows=lkRows().filter(x=>!L.off[x.id]);L.busy={done:0,total:rows.length};render();let ok=0;
+  for(const x of rows){const p=x.p,vo={id:x.vid,k:p.k,odo:p.odo,src:'note',...(x.pi!=null?{pi:x.pi}:{})};if(p.k==='fuel'){vo.q=p.q;vo.full=!!L.full}else if(p.k==='serv')vo.items=p.items;else vo.et=p.et;
+    if(!(await wput('tx',x.id,{...JSON.parse(JSON.stringify(x.t)),v:vo})))break;ok++;L.busy.done=ok;if(ok%10===0)scheduleRender()}
+  await flush();if(!db)saveLocal();st.lk=null;st.per='all';toast(`Collegate ${ok} spese ai veicoli.`);render()}
+
+function acChange(e){const id=e.target.id||'',A=st.ac,L=st.lk;
+  if(id==='acfile'){const fl=[...e.target.files];e.target.value='';acOpenFiles(fl);return true}
+  if(A&&A.data){if(id.startsWith('ac_v_')){A.map[id.slice(5)]=e.target.value;render();return true}
+    if(id.startsWith('ac_n_')){A.names[id.slice(5).replace('_',':')]=e.target.value.trim();render();return true}
+    if(id==='ac_tol'){A.tol=+e.target.value;render();return true}if(id==='ac_acc'){A.acc=e.target.value;render();return true}
+    if(id==='ac_met'){A.met=e.target.value;return true}if(id==='ac_who'){A.who=e.target.value;return true}if(id==='ac_sold'){A.sold=e.target.checked;render();return true}}
+  if(L){if(id.startsWith('lk_a_')){L.alias[id.slice(5)]=e.target.value;render();return true}if(id==='lk_full'){L.full=e.target.checked;return true}if(id.startsWith('lk_r_')){L.off[id.slice(5)]=!e.target.checked;render();return true}}
+  return false}
+/* ---------- ricerca avanzata (simil-SQL) e modifiche massive ---------- */
+const QFA={data:['date'],anno:['year'],mese:['month'],giorno:['day'],importo:['amount'],totale:['total'],tipo:['type'],conto:['account'],a_conto:['to','conto_destinazione'],categoria:['category','cat'],sottocategoria:['subcategory','sub'],metodo:['method','pagamento'],persona:['person','who','pagatore'],nota:['note','descrizione','description'],veicolo:['vehicle'],km:['odo','odometro','contachilometri'],litri:['liters','quantita'],ricorrente:['recurring'],suddivisa:['split'],id:[]};
+const QF={};for(const[k,a]of Object.entries(QFA)){QF[k]=k;for(const x of a)QF[x]=k}
+const TYPEN={out:'uscita',in:'entrata',tr:'trasferimento'},TYPEA={out:'uscita',uscita:'uscita',uscite:'uscita',spesa:'uscita',spese:'uscita',in:'entrata',entrata:'entrata',entrate:'entrata',tr:'trasferimento',trasferimento:'trasferimento',trasferimenti:'trasferimento'};
+const QBOOL={si:true,'sì':true,vero:true,true:true,no:false,falso:false,false:false};
+const qErr=(m,p)=>Object.assign(new Error(m),{pos:p});
+const cap1=s=>{s=String(s??'');return s.charAt(0).toLocaleUpperCase('it')+s.slice(1)};
+const QFN={iniziale_maiuscola:cap1,capitalize:cap1,maiuscola_iniziale:cap1,
+  titolo:s=>String(s??'').toLocaleLowerCase('it').replace(/(^|[\s'’(\-\/])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase('it')),title:null,
+  maiuscolo:s=>String(s??'').toLocaleUpperCase('it'),upper:null,minuscolo:s=>String(s??'').toLocaleLowerCase('it'),lower:null,
+  pulisci:s=>String(s??'').replace(/\s+/g,' ').trim(),trim:null,
+  sostituisci:(s,a,b)=>String(s??'').replace(new RegExp(escRe(String(a??'')),'gi'),()=>String(b??'')),replace:null,
+  concat:(...a)=>a.map(x=>x??'').join(''),unisci:null,lunghezza:s=>String(s??'').length,length:null,
+  arrotonda:(x,n)=>{const k=10**(+n||0);return Math.round(+x*k)/k},round:null,abs:x=>Math.abs(+x)};
+for(const[a,b]of[['title','titolo'],['upper','maiuscolo'],['lower','minuscolo'],['trim','pulisci'],['replace','sostituisci'],['unisci','concat'],['length','lunghezza'],['round','arrotonda']])QFN[a]=QFN[b];
+function qLex(src){const T=[],re=/\s+|--[^\n]*|'(?:[^']|'')*'|"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Za-zÀ-ÿ_][\wÀ-ÿ]*|<=|>=|<>|!=|\|\||[=<>(),*+\-\/;]/y;let i=0;
+  while(i<src.length){re.lastIndex=i;const m=re.exec(src);if(!m)throw qErr(`Carattere non valido «${src[i]}»`,i);const s=m[0];i=re.lastIndex;if(/^(\s|--)/.test(s))continue;
+    if(s[0]==="'"||s[0]==='"'){let v=s.slice(1,-1).split(s[0]+s[0]).join(s[0]);if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v.trim()))v=parseDate(v.trim(),'dmy')||v;T.push({k:'str',v,p:m.index})}
+    else if(/^\d/.test(s))T.push({k:'num',v:+s,p:m.index});else if(/^[A-Za-zÀ-ÿ_]/.test(s))T.push({k:'id',v:s,u:norm(s),p:m.index});else T.push({k:'op',v:s,p:m.index})}
+  T.push({k:'eof',p:src.length});return T}
+function qParse(src){const T=qLex(src);let p=0;const pk=()=>T[p],nx=()=>T[p++],isK=(...w)=>pk().k==='id'&&w.includes(pk().u),eat=(...w)=>isK(...w)?nx():null,op=v=>pk().k==='op'&&pk().v===v;
+  const need=(...w)=>{const x=eat(...w);if(!x)throw qErr(`Mi aspettavo ${w[0].toUpperCase()}`,pk().p);return x},needOp=v=>{if(!op(v))throw qErr(`Mi aspettavo «${v}»`,pk().p);return nx()};
+  const field=()=>{const t=pk();if(t.k!=='id'||!QF[t.u])throw qErr(t.k==='eof'?'Manca il nome di un campo':`Campo sconosciuto «${t.v||t.k}»`,t.p);nx();return QF[t.u]};
+  const CMPS=['=','!=','<>','<','<=','>','>='],cmpNext=()=>(pk().k==='op'&&CMPS.includes(pk().v))||isK('like','come','contiene','contains','in','between','tra','fra','is','not','non');
+  function atom(){const t=pk();if(t.k==='num'){nx();return{k:'v',v:t.v}}if(t.k==='str'){nx();return{k:'v',v:t.v}}
+    if(op('(')){nx();const e=add();needOp(')');return e}if(op('-')){nx();return{k:'neg',a:atom()}}
+    if(t.k==='id'){if(T[p+1]&&T[p+1].k==='op'&&T[p+1].v==='('){nx();nx();const fn=QFN[t.u];if(!fn)throw qErr(`Funzione sconosciuta «${t.v}»`,t.p);const args=[];if(!op(')')){args.push(add());while(op(',')){nx();args.push(add())}}needOp(')');return{k:'fn',fn,args}}
+      if(t.u in QBOOL&&!QF[t.u]){nx();return{k:'v',v:QBOOL[t.u]}}if(t.u==='null'||t.u==='vuoto'){nx();return{k:'v',v:''}}return{k:'f',f:field()}}
+    throw qErr(t.k==='eof'?'La query è incompleta':`Non capisco «${t.v}»`,t.p)}
+  function mul(){let a=atom();while(op('*')||op('/')){const o=nx().v;a={k:'bin',o,a,b:atom()}}return a}
+  function add(){let a=mul();while(op('+')||op('-')||op('||')){const o=nx().v;a={k:'bin',o,a,b:mul()}}return a}
+  function tail(l){if(pk().k==='op'&&CMPS.includes(pk().v)){const o=nx().v;return{k:'cmp',o:o==='<>'?'!=':o,l,r:add()}}
+    let neg=false;if(eat('not','non'))neg=true;const w=x=>neg?{k:'not',a:x}:x;
+    if(eat('like','come'))return w({k:'like',l,r:add()});if(eat('contiene','contains'))return w({k:'has',l,r:add()});
+    if(eat('in')){needOp('(');const xs=[add()];while(op(',')){nx();xs.push(add())}needOp(')');return w({k:'in',l,xs})}
+    if(eat('between','tra','fra')){const a=add();need('and','e');return w({k:'btw',l,a,b:add()})}
+    if(eat('is')){if(eat('not','non'))neg=!neg;need('null','vuoto','vuota','empty');return w({k:'empty',l})}
+    if(neg)throw qErr('Dopo NOT mi aspettavo LIKE, IN, BETWEEN o CONTIENE',pk().p);return{k:'truthy',l}}
+  function prim(){if(op('(')){const s=p;nx();try{const c=orE();needOp(')');if(!cmpNext())return c}catch(e){}p=s}return tail(add())}
+  function notE(){return eat('not','non')?{k:'not',a:notE()}:prim()}
+  function andE(){let a=notE();while(eat('and','e'))a={k:'and',a,b:notE()};return a}
+  function orE(){let a=andE();while(eat('or','o'))a={k:'or',a,b:andE()};return a}
+  let s;
+  if(eat('update','aggiorna','modifica')){eat('movimenti','transactions');need('set','imposta');s={type:'update',set:[]};do{const f=field();needOp('=');s.set.push({f,e:add()})}while(op(',')&&nx());if(eat('where','dove'))s.where=orE()}
+  else if(eat('delete','elimina','cancella')){eat('from','da');eat('movimenti','transactions');s={type:'delete'};if(eat('where','dove'))s.where=orE()}
+  else{s={type:'select'};if(eat('select','seleziona','cerca','mostra')){if(op('*'))nx();if(eat('from','da'))eat('movimenti','transactions')}
+    if(eat('where','dove'))s.where=orE();else if(pk().k!=='eof'&&!isK('order','ordina','limit','limite'))s.where=orE();
+    if(eat('order','ordina')){eat('by','per');s.order={f:field(),desc:!!eat('desc','decrescente')};eat('asc','crescente')}
+    if(eat('limit','limite')){const n=nx();if(n.k!=='num')throw qErr('Dopo LIMIT serve un numero',n.p);s.limit=n.v}}
+  if(op(';'))nx();if(pk().k!=='eof')throw qErr(`Testo inatteso «${pk().v}»`,pk().p);return s}
+function qGet(f,r){const t=r.t,L=r.L;switch(f){
+  case'data':return t.date||'';case'anno':return+(t.date||'').slice(0,4);case'mese':return+(t.date||'').slice(5,7);case'giorno':return+(t.date||'').slice(8,10);
+  case'importo':return L.amount;case'totale':return+t.amount||0;case'tipo':return TYPEN[t.type]||'';case'conto':return nm('acc',t.acc,'');case'a_conto':return t.to?nm('acc',t.to,''):'';
+  case'categoria':return t.type==='tr'?'':nm('cat',L.cat,'');case'sottocategoria':return L.sub||'';case'metodo':return nm('met',L.met,'');case'persona':return nm('per',t.who,'');
+  case'nota':return r._note!==undefined?r._note:[t.note,L.note].filter(Boolean).join(' – ');case'veicolo':return t.v&&!(t.v.pi!=null&&t.v.pi!==r.i)?nm('veh',t.v.id,''):'';
+  case'km':return t.v&&t.v.odo?+t.v.odo:'';case'litri':return t.v&&t.v.q?+t.v.q:'';case'ricorrente':return!!t.rec;case'suddivisa':return Array.isArray(t.parts)&&t.parts.length>1;case'id':return r.id}return''}
+function qVal(e,r){switch(e.k){case'v':return e.v;case'f':return qGet(e.f,r);case'neg':return-qVal(e.a,r);case'fn':return e.fn(...e.args.map(a=>qVal(a,r)));
+  case'bin':{const a=qVal(e.a,r),b=qVal(e.b,r);if(e.o==='||')return String(a??'')+String(b??'');if(e.o==='+'&&(typeof a==='string'||typeof b==='string'))return String(a??'')+String(b??'');const x=+a,y=+b;return e.o==='+'?x+y:e.o==='-'?x-y:e.o==='*'?x*y:y?x/y:NaN}}}
+const lit=(e,v,r)=>{const x=qVal(e,r);return v&&v.k==='f'&&v.f==='tipo'?(TYPEA[norm(x)]||norm(x)):x};
+function qCmp(a,b,o){if(typeof a==='boolean'||typeof b==='boolean'){const A=typeof a==='boolean'?a:QBOOL[norm(a)],B=typeof b==='boolean'?b:QBOOL[norm(b)];return o==='='?A===B:o==='!='?A!==B:false}
+  if(typeof a==='number'||typeof b==='number'){if(a===''||b==='')return o==='!='?a!==b:false;const x=+a,y=+b;if(isNaN(x)||isNaN(y))return false;return o==='='?Math.abs(x-y)<0.005:o==='!='?Math.abs(x-y)>=0.005:o==='<'?x<y:o==='<='?x<=y+0.004:o==='>'?x>y:x>=y-0.004}
+  const A=norm(a),B=norm(b),c=A<B?-1:A>B?1:0;return o==='='?c===0:o==='!='?c!==0:o==='<'?c<0:o==='<='?c<=0:o==='>'?c>0:c>=0}
+const likeRe=pt=>new RegExp('^'+norm(pt).split('').map(c=>c==='%'?'.*':c==='_'?'.':escRe(c)).join('')+'$','s');
+function qTest(e,r){switch(e.k){case'and':return qTest(e.a,r)&&qTest(e.b,r);case'or':return qTest(e.a,r)||qTest(e.b,r);case'not':return!qTest(e.a,r);
+  case'cmp':return qCmp(qVal(e.l,r),lit(e.r,e.l,r),e.o);case'like':return likeRe(String(qVal(e.r,r)??'')).test(norm(qVal(e.l,r)));case'has':return norm(qVal(e.l,r)).includes(norm(qVal(e.r,r)));
+  case'in':{const v=qVal(e.l,r);return e.xs.some(x=>qCmp(v,lit(x,e.l,r),'='))}case'btw':{const v=qVal(e.l,r);return qCmp(v,lit(e.a,e.l,r),'>=')&&qCmp(v,lit(e.b,e.l,r),'<=')}
+  case'empty':{const v=qVal(e.l,r);return v==null||v===''}case'truthy':{const v=qVal(e.l,r);return typeof v==='string'?!!v&&QBOOL[norm(v)]!==false:!!v}}return false}
+function qRun(s){const rows=[];for(const[id,t]of txs())lines(t).forEach((L,i)=>{const r={id,t,L,i};if(!s.where||qTest(s.where,r))rows.push(r)});
+  if(s.order){const f=s.order.f,d=s.order.desc?-1:1;rows.sort((a,b)=>{const x=qGet(f,a),y=qGet(f,b);return(typeof x==='number'&&typeof y==='number'?x-y:String(norm(x)).localeCompare(String(norm(y)),'it',{numeric:true}))*d})}
+  return s.limit?rows.slice(0,s.limit):rows}
+/* --- applicazione delle modifiche --- */
+const QEDIT=new Set(['categoria','sottocategoria','metodo','persona','conto','nota','data','importo','veicolo','km']);
+function txView(t){const sp=Array.isArray(t.parts)&&t.parts.length>1,ls=lines(t);const u=a=>[...new Set(a.filter(Boolean))].join(', ');
+  return{data:t.date,importo:eur(t.amount),categoria:t.type==='tr'?'':u(ls.map(L=>nm('cat',L.cat,'—'))),sottocategoria:u(ls.map(L=>L.sub)),metodo:u(ls.map(L=>nm('met',L.met,''))),persona:nm('per',t.who,''),conto:nm('acc',t.acc,''),nota:[t.note,...(sp?t.parts.map(q=>q.note):[])].filter(Boolean).join(' / '),veicolo:t.v?nm('veh',t.v.id,''):'',km:t.v&&t.v.odo?String(t.v.odo):''}}
+function planUpdate(rows,asg){const by=new Map(),errs=new Set(),changes=[],subAdd={};for(const r of rows){if(!by.has(r.id))by.set(r.id,{t:r.t,rows:[]});by.get(r.id).rows.push(r)}
+  const findN=(k,v,kind)=>{const e=Object.entries(S[k]).find(([,o])=>norm(o.name)===norm(v)&&(!kind||o.kind===kind));return e&&e[0]};
+  for(const[id,{t,rows:rs}]of by){const d=JSON.parse(JSON.stringify(t)),sp=Array.isArray(d.parts)&&d.parts.length>1,idx=[...new Set(rs.map(r=>r.i))];let bad=false;
+    const tgt=i=>sp?d.parts[i]:d;
+    for(const a of asg){if(bad)break;const f=a.f;if(!QEDIT.has(f)){errs.add(`Il campo «${f}» non si può modificare`);bad=true;break}
+      if(f==='nota'){if(sp){d.note=String(a.ev({...rs[0],_note:t.note||''})??'');for(const i of idx)if(d.parts[i].note)d.parts[i].note=String(a.ev({...rs.find(r=>r.i===i),_note:t.parts[i].note})??'')}else d.note=String(a.ev({...rs[0],_note:t.note||''})??'');continue}
+      if(['persona','conto','data','veicolo','km'].includes(f)){const v=a.ev(rs[0]);
+        if(f==='persona'){if(v===''||v==null)d.who='';else{const x=findN('per',v);if(!x){errs.add(`Persona «${v}» non trovata`);bad=true}else d.who=x}}
+        else if(f==='conto'){const x=findN('acc',v);if(!x){errs.add(`Conto «${v}» non trovato`);bad=true}else d.acc=x}
+        else if(f==='data'){const s=String(v??'').trim(),iso=/^\d{4}-\d{2}-\d{2}$/.test(s)?s:parseDate(s,'dmy');if(!iso){errs.add(`Data non valida «${v}»`);bad=true}else d.date=iso}
+        else if(f==='veicolo'){if(v===''||v==null)delete d.v;else if(d.type!=='out'){errs.add('Solo le uscite si possono collegare a un veicolo');bad=true}else{const x=findN('veh',v);if(!x){errs.add(`Veicolo «${v}» non trovato`);bad=true}else if(d.v)d.v.id=x;else d.v={id:x,k:'exp',et:'Altro',odo:null,...(sp&&idx.length<d.parts.length?{pi:idx[0]}:{})}}}
+        else if(f==='km'){if(!d.v){errs.add('«km» vale solo per le spese dei veicoli');continue}const n=Math.round(+v);if(v===''||v==null)d.v.odo=null;else if(!(n>0)){errs.add(`Km non validi «${v}»`);bad=true}else d.v.odo=n}
+        continue}
+      for(const i of idx){const r=rs.find(x=>x.i===i),v=a.ev(r),o=tgt(i);
+        if(f==='categoria'){if(d.type==='tr')continue;const x=findN('cat',v,d.type);if(!x){errs.add(`Categoria «${v}» non trovata tra le ${d.type==='in'?'entrate':'uscite'}`);bad=true;break}if(o.cat!==x){o.cat=x;if(o.sub&&!((S.cat[x].subs||[]).includes(o.sub)))o.sub=''}}
+        else if(f==='sottocategoria'){if(d.type==='tr')continue;o.sub=String(v??'').trim();if(o.sub&&o.cat)(subAdd[o.cat]=subAdd[o.cat]||new Set()).add(o.sub)}
+        else if(f==='metodo'){if(v===''||v==null)o.met='';else{const x=findN('met',v);if(!x){errs.add(`Metodo «${v}» non trovato`);bad=true;break}o.met=x}}
+        else if(f==='importo'){const n=Math.round(+v*100)/100;if(!(n>0)){errs.add(`Importo non valido «${v}»`);bad=true;break}o.amount=n}}}
+    if(bad)continue;
+    if(sp){d.amount=Math.round(d.parts.reduce((s,q)=>s+(+q.amount||0),0)*100)/100;const big=d.parts.reduce((m,q)=>+q.amount>+m.amount?q:m,d.parts[0]);d.cat=big.cat;d.sub=big.sub;d.met=big.met}
+    if(JSON.stringify(d)!==JSON.stringify(t))changes.push({id,old:t,nu:d})}
+  return{changes,errs:[...errs],subAdd}}
+function diffTxt(a,b){const x=txView(a),y=txView(b);return Object.keys(x).filter(k=>x[k]!==y[k]).map(k=>`${k}: ${x[k]||'—'} → ${y[k]||'—'}`).join(' · ')}
+async function wdel(k,id){if(readOnly)return deny();if(!db){delete S[k][id];return true}pend.push(db.del(COLL[k],id));if(pend.length>=100)return flush();return true}
+async function qApply(){const Q=st.q,P=Q&&Q.pend;if(!P||Q.busy)return;const n=P.kind==='delete'?P.ids.length:P.plan.changes.length;Q.busy={done:0,total:n};render();let ok=0;const undo=[];
+  if(P.kind==='delete'){for(const id of P.ids){const o=S.tx[id];if(!o)continue;undo.push([id,JSON.parse(JSON.stringify(o))]);if(!(await wdel('tx',id)))break;ok++;Q.busy.done=ok;if(ok%20===0)scheduleRender()}}
+  else{for(const c of P.plan.changes){undo.push([c.id,c.old]);if(!(await wput('tx',c.id,c.nu)))break;ok++;Q.busy.done=ok;if(ok%20===0)scheduleRender()}
+    for(const[cid,set]of Object.entries(P.plan.subAdd)){const c=S.cat[cid];if(c){const ns=[...set].filter(x=>!(c.subs||[]).includes(x));if(ns.length)await wput('cat',cid,{...c,subs:[...(c.subs||[]),...ns].slice(0,60)})}}}
+  await flush();if(!db)saveLocal();Q.busy=null;Q.pend=null;Q.off={};
+  toast(`${P.kind==='delete'?'Eliminati':'Modificati'} ${ok} movimenti.`,async()=>{for(const[id,o]of undo)await wput('tx',id,o);await flush();if(!db)saveLocal();toast('Modifiche annullate.');render()});render()}
+function qExec(){const Q=st.q,src=(Q.src||'').trim();Q.err=null;Q.pend=null;if(!src){Q.ast=null;return render()}
+  let s;try{s=qParse(src)}catch(e){Q.err={m:e.message,pos:e.pos};return render()}
+  try{const h=JSON.parse(localStorage.getItem('famconti_qh')||'[]').filter(x=>x!==src);h.unshift(src);localStorage.setItem('famconti_qh',JSON.stringify(h.slice(0,12)))}catch(e){}
+  if(s.type==='select'){Q.ast=s;Q.off={};return render()}
+  const rows=qRun({where:s.where});Q.ast={type:'select',where:s.where};Q.off={};
+  if(s.type==='delete'){const ids=[...new Set(rows.map(r=>r.id))];Q.pend={kind:'delete',ids,label:`${ids.length} movimenti verranno eliminati${s.where?'':' (TUTTI: manca WHERE)'}`}}
+  else{const plan=planUpdate(rows,s.set.map(a=>({f:a.f,ev:r=>qVal(a.e,r)})));Q.pend={kind:'update',plan,label:`${plan.changes.length} movimenti verranno modificati${s.where?'':' (nessun WHERE: si applica a tutti)'}`}}
+  render()}
+function bulkAssign(){const B=st.q.bulk||{},a=[],k=v=>()=>v;
+  if(B.cat)a.push({f:'categoria',ev:k(nm('cat',B.cat,''))});if(B.subclr)a.push({f:'sottocategoria',ev:k('')});else if((B.sub||'').trim())a.push({f:'sottocategoria',ev:k(B.sub.trim())});
+  for(const[key,f,col]of[['met','metodo','met'],['who','persona','per'],['acc','conto','acc'],['veh','veicolo','veh']])if(B[key])a.push({f,ev:k(B[key]==='__none'?'':nm(col,B[key],''))});
+  const n1=B.n1||'',n2=B.n2||'',NO={cap:cap1,title:QFN.titolo,upper:QFN.maiuscolo,lower:QFN.minuscolo,trim:QFN.pulisci,rep:s=>QFN.sostituisci(s,n1,n2),app:s=>(s?s+' ':'')+n1,pre:s=>n1+(s?' '+s:''),set:()=>n1};
+  if(B.nop&&NO[B.nop]&&!(['rep','app','pre'].includes(B.nop)&&!n1))a.push({f:'nota',ev:r=>NO[B.nop](qGet('nota',r))});
+  if(B.date)a.push({f:'data',ev:k(B.date)});return a}
+const QEX=[["categoria = 'Alimentari' AND anno = 2026",'Spese alimentari del 2026'],["nota LIKE '%esselunga%' ORDER BY importo DESC",'Note che contengono “esselunga”'],["tipo = 'uscita' AND metodo IS VUOTO",'Uscite senza metodo'],["importo > 100 AND data TRA '01/01/2026' E '31/12/2026'",'Oltre 100 € nel 2026'],["veicolo = 'Caddy' ORDER BY data DESC LIMIT 20",'Ultime 20 spese del Caddy'],["UPDATE SET metodo = 'Bancomat' WHERE nota CONTIENE 'coop'",'Metodo Bancomat per le spese Coop'],["UPDATE SET nota = INIZIALE_MAIUSCOLA(nota) WHERE nota != ''",'Iniziale maiuscola nelle note'],["UPDATE SET nota = SOSTITUISCI(nota, 'esselunga', 'Esselunga')",'Correggi una parola nelle note'],["DELETE WHERE importo = 0.01",'Elimina movimenti da 1 centesimo']];
+function vQuery(){const Q=st.q||(st.q={src:'',off:{},bulk:{}});let hist=[];try{hist=JSON.parse(localStorage.getItem('famconti_qh')||'[]')}catch(e){}
+  const head=`<div class="ph" style="margin-bottom:12px"><h2>Ricerca avanzata</h2><a class="btn" href="#movimenti" style="display:inline-grid;place-items:center;text-decoration:none;color:var(--ink)">Torna ai movimenti</a></div>`;
+  let rows=[];if(Q.ast)try{rows=qRun(Q.ast)}catch(e){Q.err={m:e.message}}
+  const sel=rows.filter(r=>!Q.off[r.id+'|'+r.i]),selTx=new Set(sel.map(r=>r.id)),sI=rows.reduce((s,r)=>s+(r.t.type==='in'?r.L.amount:0),0),sO=rows.reduce((s,r)=>s+(r.t.type==='out'?r.L.amount:0),0);
+  const P=Q.pend,B=Q.bulk||{},NOPS=[['','Non cambiare'],['cap','Iniziale maiuscola'],['title','Ogni Parola Maiuscola'],['upper','TUTTO MAIUSCOLO'],['lower','tutto minuscolo'],['trim','Togli spazi doppi'],['rep','Sostituisci testo…'],['app','Aggiungi in fondo…'],['pre','Aggiungi all’inizio…'],['set','Sostituisci tutta la nota…']];
+  const chg=(id,l,list,none)=>`<div><label for="${id}">${l}</label><select id="${id}"><option value="">Non cambiare</option>${none?`<option value="__none" ${B[id.slice(2)]==='__none'?'selected':''}>— Nessuno —</option>`:''}${opts(list,B[id.slice(2)]||'')}</select></div>`;
+  return head+`<div class="grid">
+  <div class="p w"><label for="qsrc" style="margin-top:0">Query <span class="mut sm">(Ctrl+Invio per eseguire)</span></label>
+   <textarea id="qsrc" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="es. categoria = 'Auto' AND importo > 50 ORDER BY data DESC" style="width:100%;font:15px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);resize:vertical">${esc(Q.src||'')}</textarea>
+   ${Q.err?`<p class="out sm" style="margin:6px 0 0">${esc(Q.err.m)}${Q.err.pos!=null?` (posizione ${Q.err.pos+1})`:''}</p>`:''}
+   <div class="acts" style="margin-top:10px"><button class="btn pri" id="q_run">Esegui</button>${Q.ast||Q.src?'<button class="btn" id="q_clr">Pulisci</button>':''}</div>
+   <div class="chips2" style="margin-top:12px">${QEX.map(([q,l],i)=>`<button class="btn" data-qex="${i}" style="min-height:34px;padding:0 10px;font-size:13px" title="${esc(q)}">${esc(l)}</button>`).join('')}</div>
+   ${hist.length?`<p class="mut sm" style="margin:12px 0 4px">Ultime query</p><div class="chips2">${hist.slice(0,6).map((q,i)=>`<button class="btn" data-qh="${i}" style="min-height:34px;padding:0 10px;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Menlo,monospace">${esc(q)}</button>`).join('')}</div>`:''}
+   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Guida rapida</summary><div class="sm" style="margin-top:8px">
+    <p><b>Campi:</b> data, anno, mese, giorno, importo (della riga), totale, tipo (uscita/entrata/trasferimento), conto, a_conto, categoria, sottocategoria, metodo, persona, nota, veicolo, km, litri, ricorrente, suddivisa.</p>
+    <p><b>Confronti:</b> = != &lt; &lt;= &gt; &gt;= · LIKE '%testo%' (% = qualsiasi testo) · CONTIENE 'testo' · IN ('a','b') · BETWEEN x AND y (anche TRA x E y) · IS VUOTO / IS NOT VUOTO. Si combinano con AND/E, OR/O, NOT/NON e parentesi. Maiuscole e accenti non contano.</p>
+    <p><b>Date:</b> '31/12/2026' oppure '2026-12-31'. <b>Decimali</b> con il punto: 12.50.</p>
+    <p><b>Ordinare e limitare:</b> … ORDER BY importo DESC LIMIT 20</p>
+    <p><b>Modificare:</b> UPDATE SET campo = valore, campo2 = valore WHERE condizione. Campi modificabili: categoria, sottocategoria, metodo, persona, conto, nota, data, importo, veicolo, km. Categorie, metodi, persone, conti e veicoli si indicano per nome.</p>
+    <p><b>Funzioni per i testi:</b> INIZIALE_MAIUSCOLA(nota), TITOLO(nota), MAIUSCOLO(nota), MINUSCOLO(nota), PULISCI(nota), SOSTITUISCI(nota,'da','a'), CONCAT(nota,' …') oppure nota || ' …'.</p>
+    <p><b>Eliminare:</b> DELETE WHERE condizione. Prima di ogni modifica vedi un’anteprima; dopo puoi annullare.</p>
+    <p>Nelle spese suddivise ogni riga è un risultato: modificando categoria, metodo o importo cambia solo la riga trovata.</p></div></details></div>
+  ${P?`<div class="p w" style="border:2px solid ${P.kind==='delete'?'var(--out)':'var(--acc)'}"><h3>${esc(P.label)}</h3>${Q.busy?`<div class="prog" style="margin-top:10px"><i style="width:${(Q.busy.done/Math.max(1,Q.busy.total)*100).toFixed(1)}%"></i></div>`:`
+   ${P.kind==='update'&&P.plan.errs.length?`<ul class="out sm">${P.plan.errs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="mut sm">I movimenti con errori vengono lasciati com’erano.</p>`:''}
+   ${P.kind==='update'?`<div class="scroll"><table class="tb"><tbody>${P.plan.changes.slice(0,15).map(c=>`<tr><td>${esc(fmtY(c.old.date))}</td><td style="text-align:left;white-space:normal">${esc(c.old.note||catName(c.old))}</td><td style="text-align:left;white-space:normal">${esc(diffTxt(c.old,c.nu))}</td></tr>`).join('')}</tbody></table></div>${P.plan.changes.length>15?`<p class="mut sm">… e altri ${P.plan.changes.length-15}.</p>`:''}`:`<p class="mut sm">Puoi annullare subito dopo con il pulsante “Annulla” nel messaggio in basso.</p>`}
+   <div class="acts"><button class="btn" id="q_no">Annulla</button><button class="btn pri" id="q_ok" ${(P.kind==='delete'?P.ids.length:P.plan.changes.length)?'':'disabled'} ${P.kind==='delete'?'style="background:var(--out)"':''}>${P.kind==='delete'?'Elimina':'Applica le modifiche'}</button></div>`}</div>`:''}
+  ${Q.ast?`<div class="p w"><div class="tot" style="box-shadow:none;background:var(--soft);margin:0 0 10px"><span><b>${new Set(rows.map(r=>r.id)).size}</b> movimenti · ${rows.length} righe · <span class="num in">+${esc(eur(sI))}</span> <span class="num out">−${esc(eur(sO))}</span></span>${rows.length?`<span><b>${selTx.size}</b> selezionati <button class="btn" id="q_all" style="min-height:34px;margin-left:6px">Tutti / nessuno</button></span>`:''}</div>
+   ${rows.length?`<div class="scroll"><table class="tb"><thead><tr><th></th><th>Data</th><th>Importo</th><th>Categoria</th><th>Metodo</th><th>Persona</th><th>Conto</th><th>Nota</th><th>Veicolo</th><th></th></tr></thead><tbody>${rows.slice(0,300).map(r=>{const t=r.t,k=r.id+'|'+r.i,sp=Array.isArray(t.parts)&&t.parts.length>1;return `<tr><td><input type="checkbox" id="qr_${esc(k)}" ${Q.off[k]?'':'checked'} style="width:22px;min-height:22px" aria-label="Seleziona"></td><td style="white-space:nowrap">${esc(fmtY(t.date))}</td><td class="num ${cls(t)}">${sgn(t)}${esc(eur(r.L.amount))}${sp?`<div class="meta">riga ${r.i+1} di ${t.parts.length}</div>`:''}</td><td style="text-align:left">${esc(t.type==='tr'?'Trasferimento':nm('cat',r.L.cat,'—')+(r.L.sub?' › '+r.L.sub:''))}</td><td style="text-align:left">${esc(nm('met',r.L.met,''))}</td><td style="text-align:left">${esc(nm('per',t.who,''))}</td><td style="text-align:left">${esc(accName(t.acc))}</td><td style="text-align:left;white-space:normal;min-width:160px">${esc(qGet('nota',r))}</td><td style="text-align:left">${esc(qGet('veicolo',r))}</td><td><button class="ibtn" data-edit-tx="${esc(r.id)}" aria-label="Modifica">${PEN}</button></td></tr>`}).join('')}</tbody></table></div>${rows.length>300?`<p class="mut sm">Mostrate le prime 300 righe su ${rows.length}; le modifiche valgono per tutte quelle selezionate.</p>`:''}`:'<div class="empty">Nessun risultato.</div>'}</div>
+  ${rows.length?`<div class="p w"><h3>Modifica i ${selTx.size} movimenti selezionati</h3><p class="mut sm" style="margin-top:0">Lascia “Non cambiare” sui campi da non toccare. Vedrai un’anteprima prima di confermare.</p>
+   <div class="mp"><div><label for="b_cat">Categoria</label><select id="b_cat"><option value="">Non cambiare</option>${['out','in'].map(kk=>`<optgroup label="${kk==='out'?'Uscite':'Entrate'}">${opts(cats(kk).map(([id,c])=>[id,c.name]),B.cat||'')}</optgroup>`).join('')}</select></div>
+   <div><label for="b_sub">Sottocategoria</label><input id="b_sub" value="${esc(B.sub||'')}" placeholder="Non cambiare"><label class="chk" style="margin:6px 0 0!important;font-size:13px"><input type="checkbox" id="b_subclr" ${B.subclr?'checked':''}> svuota</label></div>
+   ${chg('b_met','Metodo',byName(S.met).map(([id,x])=>[id,x.name]),1)}${chg('b_who','Persona',byName(S.per).map(([id,x])=>[id,x.name]),1)}${chg('b_acc','Conto',accs().map(([id,x])=>[id,x.name]),0)}${vehs().length?chg('b_veh','Veicolo',vehs().map(([id,x])=>[id,x.name]),1):''}
+   <div><label for="b_date">Data</label><input id="b_date" type="date" value="${esc(B.date||'')}"></div>
+   <div><label for="b_nop">Nota</label><select id="b_nop">${opts(NOPS,B.nop||'')}</select></div>
+   ${['rep','app','pre','set'].includes(B.nop)?`<div><label for="b_n1">${B.nop==='rep'?'Cerca':'Testo'}</label><input id="b_n1" value="${esc(B.n1||'')}"></div>`:''}${B.nop==='rep'?`<div><label for="b_n2">Sostituisci con</label><input id="b_n2" value="${esc(B.n2||'')}"></div>`:''}</div>
+   <div class="acts"><button class="btn pri" id="b_prev" ${selTx.size?'':'disabled'}>Anteprima modifiche</button><button class="btn dan" id="b_del" ${selTx.size?'':'disabled'}>Elimina i selezionati</button></div></div>`:''}`:''}
+  </div>`}
+function qSelRows(){const Q=st.q;if(!Q||!Q.ast)return[];return qRun(Q.ast).filter(r=>!Q.off[r.id+'|'+r.i])}
+
+const VIEWS={query:vQuery,riepilogo:vHome,movimenti:vTx,veicoli:vVeh,report:vReport,ricorrenti:vRec,elenchi:vLists};
 const cur=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:(h==='conti'||h==='categorie')?'elenchi':'riepilogo'};
 function render(){const n=navHtml();$('#nav1').innerHTML=n;$('#nav2').innerHTML=n;
   const fe=document.activeElement,fid=fe&&fe.id==='fq',pos=fid&&fe.selectionStart;
@@ -895,15 +1200,27 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='seedmet'){DEFMET.forEach(([name,color],i)=>put('met','m'+pad(i+1),{name,color}));return}
   if(b.id==='login')return login();if(b.id==='logout'){if(FB)FB.F.signOut(FB.auth);return}
   if(b.id==='csv'){const csv=csvAll(filtered());try{await navigator.clipboard.writeText(csv);toast('CSV copiato: incollalo in Excel o Fogli Google.')}catch(x){toast('Copia non consentita da questo browser.')}}
+  if(ds.acOpen!=null){st.lk=null;st.ac={};if(location.hash!=='#veicoli')location.hash='#veicoli';return render()}if(ds.lkOpen!=null){st.ac=null;lkInit();return render()}
+  if(b.id==='ac_x'||b.id==='ac_x2'){st.ac=null;return render()}if(b.id==='ac_go')return acImport();
+  if(b.id==='lk_x'||b.id==='lk_x2'){st.lk=null;return render()}if(b.id==='lk_go')return lkApply();
+  if(ds.mkveh){const id=nid(),name=ds.mkveh;await put('veh',id,{name,model:'',plate:'',fuel:'benzina',year:'',odo0:0,date0:today(),acc:'',note:'',color:freeCol('veh'),rem:[]});if(st.lk)st.lk.alias[id]=name;if(!db)render();toast('Veicolo «'+name+'» creato.');return}
+  if(b.id==='lk_all'){const rs=lkRows(),any=rs.some(x=>!st.lk.off[x.id]);st.lk.off={};if(any)rs.forEach(x=>st.lk.off[x.id]=true);return render()}
+  if(b.id==='q_run'){st.q.src=$('#qsrc').value;return qExec()}if(b.id==='q_clr'){Object.assign(st.q,{src:'',ast:null,err:null,pend:null,off:{}});return render()}
+  if(ds.qex!=null){st.q.src=QEX[+ds.qex][0];return qExec()}if(ds.qh!=null){let h=[];try{h=JSON.parse(localStorage.getItem('famconti_qh')||'[]')}catch(x){}st.q.src=h[+ds.qh]||'';return qExec()}
+  if(b.id==='q_ok')return qApply();if(b.id==='q_no'){st.q.pend=null;return render()}
+  if(b.id==='q_all'){const rs=qRun(st.q.ast),any=rs.some(r=>!st.q.off[r.id+'|'+r.i]);st.q.off={};if(any)rs.forEach(r=>st.q.off[r.id+'|'+r.i]=true);return render()}
+  if(b.id==='b_prev'){const a=bulkAssign();if(!a.length){toast('Scegli almeno una modifica.');return}const plan=planUpdate(qSelRows(),a);st.q.pend={kind:'update',plan,label:`${plan.changes.length} movimenti verranno modificati`};render();scrollTo(0,0);return}
+  if(b.id==='b_del'){const ids=[...new Set(qSelRows().map(r=>r.id))];st.q.pend={kind:'delete',ids,label:`${ids.length} movimenti verranno eliminati`};render();scrollTo(0,0);return}
   if(b.id==='drive_now'){driveSnooze=false;return driveBackup()}if(b.id==='drive_later'){driveSnooze=true;setDriveBar('');return}
   if(ds.veh){st.veh=ds.veh;return render()}if(ds.vadd)return newVehTx(ds.vadd,st.veh);if(ds.remNew!=null)return openRem(st.veh);if(ds.remEdit)return openRem(st.veh,ds.remEdit);if(ds.remDone)return remDone(st.veh,ds.remDone);
   if(ds.vehGo){st.veh=ds.vehGo;location.hash='#veicoli';return}
 });
 $('#view').addEventListener('toggle',e=>{const g=e.target.dataset&&e.target.dataset.g;if(g)st.exp[g]=e.target.open},true);
-$('#view').addEventListener('input',e=>{if(e.target.id==='fq'){st.f.q=e.target.value;render()}});
-$('#view').addEventListener('change',e=>{if(e.target.id==='imfile'){readFile(e.target.files[0]);e.target.value='';return}if(st.imp&&e.target.id.startsWith('mp_')){st.imp.map[e.target.id.slice(3)]=e.target.value;return render()}if(st.imp&&e.target.id==='imdf'){st.imp.df=e.target.value;return render()}if(st.imp&&e.target.id==='imacc'){st.imp.acc=e.target.value;return render()}if(st.imp&&e.target.id==='imdup'){st.imp.dup=e.target.checked;return render()}if(e.target.id==='fgb'){st.gb=e.target.value;return render()}if(/^dr_/.test(e.target.id)){const s=dGet(),id=e.target.id;if(id==='dr_on')s.on=e.target.checked;if(id==='dr_f')s.freq=e.target.value;if(id==='dr_t')s.fmt=e.target.value;if(id==='dr_k')s.keep=+e.target.value;dSet(s);if(id==='dr_on'&&s.on&&!s.last)return driveBackup();return render()}const m={ftype:'type',facc:'acc',fcat:'cat',fwho:'who',fmet:'met',fveh:'veh'}[e.target.id];if(m){st.f[m]=e.target.value;render()}});
+$('#view').addEventListener('input',e=>{const id=e.target.id||'';if(id==='qsrc'){st.q.src=e.target.value;return}if(st.q&&/^b_(sub|n1|n2)$/.test(id)){st.q.bulk[id.slice(2)]=e.target.value;return}if(e.target.id==='fq'){st.f.q=e.target.value;render()}});
+$('#view').addEventListener('change',e=>{if(acChange(e))return;{const id=e.target.id||'';if(st.q&&id.startsWith('qr_')){st.q.off[id.slice(3)]=!e.target.checked;return render()}
+  if(st.q&&/^b_/.test(id)){const k=id.slice(2);st.q.bulk[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='nop'||k==='subclr')render();return}}if(e.target.id==='imfile'){readFile(e.target.files[0]);e.target.value='';return}if(st.imp&&e.target.id.startsWith('mp_')){st.imp.map[e.target.id.slice(3)]=e.target.value;return render()}if(st.imp&&e.target.id==='imdf'){st.imp.df=e.target.value;return render()}if(st.imp&&e.target.id==='imacc'){st.imp.acc=e.target.value;return render()}if(st.imp&&e.target.id==='imrem'){st.imp.rem=e.target.checked;return render()}if(st.imp&&e.target.id==='imdup'){st.imp.dup=e.target.checked;return render()}if(e.target.id==='fgb'){st.gb=e.target.value;return render()}if(/^dr_/.test(e.target.id)){const s=dGet(),id=e.target.id;if(id==='dr_on')s.on=e.target.checked;if(id==='dr_f')s.freq=e.target.value;if(id==='dr_t')s.fmt=e.target.value;if(id==='dr_k')s.keep=+e.target.value;dSet(s);if(id==='dr_on'&&s.on&&!s.last)return driveBackup();return render()}const m={ftype:'type',facc:'acc',fcat:'cat',fwho:'who',fmet:'met',fveh:'veh'}[e.target.id];if(m){st.f[m]=e.target.value;render()}});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='qsrc'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();st.q.src=e.target.value;qExec();return}if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#form').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=draft;
   if(b.dataset.vk){readVeh();d.k=b.dataset.vk;if(d.subAuto)d.sub=kindSub(d.k,d.et,S.veh[d.vid]);return rerenderForm()}
   if(b.id==='v_astx'){readVeh();const o=vehTxObj();draft={...o,mode:'tx',id:d.id,split:true,parts:[{amount:fi(o.amount),cat:o.cat,sub:o.sub,met:o.met,note:''},{amount:'',cat:o.cat,sub:'',met:o.met,note:''}]};return rerenderForm()}
