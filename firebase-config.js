@@ -1,0 +1,10 @@
+// Configurazione del progetto Firebase "gestione-conti-famiglia".
+// Questi valori non sono segreti: la protezione dei dati è data dalle regole in firestore.rules.
+export default {
+  apiKey: "AIzaSyD_pXdR9r_86gGyOtrOMgskHJvEsLEpngM",
+  authDomain: "gestione-conti-famiglia.firebaseapp.com",
+  projectId: "gestione-conti-famiglia",
+  storageBucket: "gestione-conti-famiglia.firebasestorage.app",
+  messagingSenderId: "855833713648",
+  appId: "1:855833713648:web:e471d2586631f55d8ddb35"
+};
