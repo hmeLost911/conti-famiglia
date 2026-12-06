@@ -550,27 +550,36 @@ function buildPlan(){const I=st.imp,map=I.map,rows=I.rows,df=I.df==='auto'?(I.em
   const hasNeg=rows.some(r=>amt(r)<0),inCats=new Set(cats('in').map(([,c])=>norm(c.name)));
   const exist=new Set(Object.values(S.tx).map(t=>t.date+'|'+(+t.amount).toFixed(2)+'|'+norm(t.note)));
   const H=I.headers.map(norm),hx=n=>H.indexOf(n),em=I.em,xs=hx('split total'),xr=hx('ref/check no'),xt=hx('type id');
-  const pre=[];let bad=0,dup=0,remSkip=0,rep=0;
-  for(const r of rows){const date=parseDate(g(r,'date'),df),a=amt(r);if(!date||isNaN(a)||a===0){bad++;continue}
+  const pre=[],skip=[],accSt={},td=today();let bad=0,dup=0,remSkip=0,rep=0,nTr=0;
+  const sk=(r,n,why)=>{skip.push({n,why,d:g(r,'date'),a:map.amount!=null&&map.amount!==''?g(r,'amount'):g(r,'amtOut')+' / '+g(r,'amtIn'),acc:g(r,'acc'),note:g(r,'note')})};
+  rows.forEach((r,ri)=>{const an=g(r,'acc')||'(nessun conto)';(accSt[an]=accSt[an]||{tot:0,ok:0}).tot++});
+  for(const[ri,r]of rows.entries()){const date=parseDate(g(r,'date'),df),a=amt(r);
+    if(!date){bad++;sk(r,ri+1,'data non riconosciuta');continue}if(isNaN(a)){bad++;sk(r,ri+1,'importo non riconosciuto');continue}if(a===0){bad++;sk(r,ri+1,'importo zero');continue}
     let type,tv=em?'':norm(g(r,'type'));let cat=g(r,'cat'),sub=g(r,'sub'),note=g(r,'note');
-    if(em){const isRem=/^reminder:/i.test(note)||/^reminder:/i.test(String(r[xt]??''));if(isRem&&!I.rem){remSkip++;continue}if(/^repeating:/i.test(note))rep++;
+    if(em){const isRem=/^reminder:/i.test(note)||/^reminder:/i.test(String(r[xt]??''));if(isRem&&!I.rem&&date>td){remSkip++;sk(r,ri+1,'promemoria futuro');continue}if(/^repeating:/i.test(note))rep++;
       note=note.replace(/^(repeating|reminder):\s*/i,'');const ref=String(r[xr]??'').trim();if(/^\d+\s*\/\s*\d+$/.test(ref))note+=` (rata ${ref.replace(/\s/g,'')})`;if(/^\d+$/.test(sub))sub=''}
     if(tv)type=/trasf|transfer|giro/.test(tv)&&g(r,'to')?'tr':/entrat|income|incass|accredit|ricev|^in$|^e$|^\+$|credit/.test(tv)?'in':'out';
     else if(a<0)type='out';else if(hasNeg)type='in';else type=/^(income|entrat|stipend|salary|reddit)/.test(norm(cat))||inCats.has(norm(cat))?'in':'out';
     if(/^income$/i.test(cat.trim())){cat=sub||'Altre entrate';sub=''}
     if(type!=='tr'&&!cat)cat=type==='in'?'Altre entrate':'Altro';
     const amount=Math.round(Math.abs(a)*100)/100,split=em&&xs>=0?num(r[xs]):NaN;
-    pre.push({date,amount,type,acc:g(r,'acc'),to:type==='tr'?g(r,'to'):'',cat:type==='tr'?'':cat,sub:type==='tr'?'':sub,who:g(r,'who'),met:g(r,'met'),note,split:split>0?Math.round(split*100)/100:null})}
+    pre.push({ri:ri+1,date,amount,type,acc:g(r,'acc'),to:type==='tr'?g(r,'to'):'',cat:type==='tr'?'':cat,sub:type==='tr'?'':sub,who:g(r,'who'),met:g(r,'met'),note,split:split>0?Math.round(split*100)/100:null})}
+  if(em){const isT=x=>x.type!=='tr'&&/^(account transfer|transfer|trasferiment|giroconto|giro conto|transfer between)/.test(norm(x.cat));const used=new Set();
+    for(let i=0;i<pre.length;i++){const x=pre[i];if(used.has(i)||!isT(x)||x.type!=='out')continue;
+      for(let j=0;j<pre.length;j++){const y=pre[j];if(j===i||used.has(j)||!isT(y)||y.type!=='in'||y.date!==x.date||Math.abs(y.amount-x.amount)>0.004||norm(y.acc)===norm(x.acc))continue;
+        used.add(i);used.add(j);nTr++;pre[i]={...x,type:'tr',to:y.acc,cat:'',sub:'',split:null,note:x.note||y.note,pair:2};pre[j]=null;break}}
+    for(let i=pre.length-1;i>=0;i--)if(pre[i]===null)pre.splice(i,1)}
   const grouped=[];let nSplit=0;
   for(let i=0;i<pre.length;i++){const x=pre[i];if(!x.split||x.type==='tr'){grouped.push(x);continue}
     const g2=[x];let sum=x.amount,j=i+1;while(j<pre.length&&sum<x.split-0.004){const y=pre[j];if(y.split!==x.split||y.date!==x.date||y.acc!==x.acc||y.type!==x.type)break;g2.push(y);sum+=y.amount;j++}
     if(g2.length<2){grouped.push(x);continue}i=j-1;nSplit++;const same=g2.every(y=>y.note===x.note);
     const parts=g2.map(y=>({amount:y.amount,cat:y.cat,sub:y.sub,met:y.met,note:same?'':y.note})),big=parts.reduce((m,p)=>p.amount>m.amount?p:m,parts[0]);
     grouped.push({...x,amount:Math.round(sum*100)/100,cat:big.cat,sub:big.sub,met:big.met,note:same?x.note:'',parts})}
-  const out=[];for(const x of grouped){if(I.dup&&exist.has(x.date+'|'+x.amount.toFixed(2)+'|'+norm(x.note))){dup++;continue}out.push(x)}
+  const out=[];for(const x of grouped){if(I.dup&&exist.has(x.date+'|'+x.amount.toFixed(2)+'|'+norm(x.note))){dup++;skip.push({n:x.ri,why:'già presente (duplicato)',d:x.date,a:String(x.amount),acc:x.acc,note:x.note});continue}out.push(x);
+    const k=x.acc||'(nessun conto)';if(accSt[k])accSt[k].ok+=x.parts?x.parts.length:1;if(x.to&&accSt[x.to])accSt[x.to].ok++}
   const nw={acc:new Set(),cat:new Set(),per:new Set(),met:new Set()};const has=(k,n,kind)=>Object.values(S[k]).some(o=>norm(o.name)===norm(n)&&(!kind||o.kind===kind));
   for(const x of out){for(const n of[x.acc,x.to])if(n&&!has('acc',n))nw.acc.add(n);for(const q of x.parts||[x]){if(q.cat&&!has('cat',q.cat,x.type))nw.cat.add(q.cat+(x.type==='in'?' (entrata)':''));if(q.met&&!has('met',q.met))nw.met.add(q.met)}if(x.who&&!has('per',x.who))nw.per.add(x.who)}
-  return{out,bad,dup,nw,df,remSkip,rep,nSplit}}
+  return{out,bad,dup,nw,df,remSkip,rep,nSplit,nTr,skip,accSt}}
 function impPanel(){const I=st.imp;if(!I)return'';
   if(I.err)return `<p class="out">${esc(I.err)}</p>`;
   if(I.busy)return `<div style="margin-top:14px"><b>Importazione in corso… ${I.busy.done} / ${I.busy.total}</b><div class="prog" style="margin-top:8px"><i style="width:${(I.busy.done/Math.max(1,I.busy.total)*100).toFixed(1)}%"></i></div><p class="mut sm">Tieni aperta la pagina fino alla fine.</p></div>`;
@@ -584,9 +593,13 @@ function impPanel(){const I=st.imp;if(!I)return'';
   <div class="mp"><div><label for="imdf">Formato data</label><select id="imdf">${opts([['auto','Automatico ('+(p.df==='mdy'?'mese/giorno':'giorno/mese')+')'],['dmy','Giorno/mese/anno'],['mdy','Mese/giorno/anno']],I.df)}</select></div>
   <div><label for="imacc">Conto se manca nel file</label><select id="imacc">${opts([...accs().map(([id,a])=>[id,a.name]),['__new','Nuovo conto "Importato"']],I.acc)}</select></div>
   <div><label style="display:flex;gap:10px;align-items:center;margin-top:40px;color:var(--ink)"><input type="checkbox" id="imdup" style="width:22px;min-height:22px" ${I.dup?'checked':''}> Salta i duplicati</label></div></div>
-  ${I.em?`<div class="dbar" style="margin:14px 0 0;box-shadow:none;background:var(--soft)"><span>Formato Expense Manager riconosciuto: date giorno/mese/anno, spese suddivise riunite (${p.nSplit}), ricorrenti importati (${p.rep}), sottocategoria “1” considerata vuota.</span></div>
-  <label class="chk"><input type="checkbox" id="imrem" ${I.rem?'checked':''}> Importa anche i promemoria (Reminder)${p.remSkip?` · ${p.remSkip} saltati`:''}</label>`:''}
+  ${I.em?`<div class="dbar" style="margin:14px 0 0;box-shadow:none;background:var(--soft)"><span>Formato Expense Manager riconosciuto: date giorno/mese/anno, spese suddivise riunite (${p.nSplit}), trasferimenti tra conti (${p.nTr}), ricorrenti importati (${p.rep}), sottocategoria “1” considerata vuota.</span></div>
+  <label class="chk"><input type="checkbox" id="imrem" ${I.rem?'checked':''}> Importa anche i promemoria futuri (quelli già passati sono sempre importati)${p.remSkip?` · ${p.remSkip} saltati`:''}</label>`:''}
   ${ok?`<div class="tot" style="margin:16px 0 8px;box-shadow:none;background:var(--soft)"><span><b>${p.out.length}</b> movimenti pronti · ${cnt('out')} uscite · ${cnt('in')} entrate${cnt('tr')?' · '+cnt('tr')+' trasferimenti':''}</span><span class="mut sm">${p.dup?p.dup+' duplicati saltati · ':''}${p.bad?p.bad+' righe senza data o importo validi':''}</span></div>
+  ${(()=>{const rs={};for(const x of p.skip)rs[x.why]=(rs[x.why]||0)+1;const used=p.out.reduce((n,x)=>n+(x.parts?x.parts.length:x.pair||1),0);
+    return `<details class="flt" style="box-shadow:none;background:var(--soft);margin:8px 0" ${p.skip.length?'open':''}><summary>Controllo del file: ${I.rows.length} righe lette · ${used} usate${p.nSplit?` (${p.nSplit} spese suddivise riunite)`:''}${p.nTr?` · ${p.nTr} trasferimenti tra conti`:''} · ${p.skip.length} scartate</summary>
+    ${p.skip.length?`<p class="sm" style="margin:0 0 6px"><b>Motivi:</b> ${Object.entries(rs).map(([k,v])=>esc(k)+' '+v).join(' · ')}</p><div class="scroll"><table class="tb"><thead><tr><th>Riga</th><th>Motivo</th><th>Data</th><th>Importo</th><th>Conto</th><th>Descrizione</th></tr></thead><tbody>${p.skip.slice(0,25).map(x=>`<tr><td class="num">${x.n}</td><td style="text-align:left">${esc(x.why)}</td><td style="text-align:left">${esc(x.d)}</td><td style="text-align:left">${esc(x.a)}</td><td style="text-align:left">${esc(x.acc)}</td><td style="text-align:left;white-space:normal">${esc(x.note)}</td></tr>`).join('')}</tbody></table></div>${p.skip.length>25?`<p class="mut sm">Mostrate 25 righe scartate su ${p.skip.length}.</p>`:''}`:''}
+    <p class="sm" style="margin:10px 0 4px"><b>Righe per conto</b> (importabili / nel file):</p><div class="chips2">${Object.entries(p.accSt).sort((a,b)=>b[1].tot-a[1].tot).map(([k,v])=>`<span class="tag" style="font-size:13px;${v.ok<v.tot?'color:var(--out)':''}">${esc(k)}: ${v.ok} / ${v.tot}</span>`).join('')}</div></details>`})()}
   ${nwl?`<p class="sm" style="margin:6px 0 2px">Verranno creati:</p><ul class="sm" style="margin:0;padding-left:20px">${nwl}</ul>`:''}
   <div class="scroll" style="margin-top:10px"><table class="tb"><thead><tr><th>Data</th><th>Tipo</th><th>Importo</th><th>Categoria</th><th>Persona</th><th>Nota</th></tr></thead><tbody>${p.out.slice(0,8).map(x=>`<tr><td>${esc(fmtDay(x.date))}</td><td>${{in:'Entrata',out:'Uscita',tr:'Trasf.'}[x.type]}</td><td class="num ${x.type==='in'?'in':x.type==='out'?'out':''}">${esc(eur(x.amount))}</td><td>${esc(x.parts?'Suddivisa: '+x.parts.map(q=>q.cat+(q.sub?' › '+q.sub:'')+' '+eur(q.amount)).join(', '):x.cat+(x.sub?' › '+x.sub:''))}</td><td>${esc(x.who)}</td><td>${esc(x.note||(x.parts||[]).map(q=>q.note).filter(Boolean).join(' / '))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="out sm">Indica almeno la colonna della data e quella dell’importo.</p>'}
   <div class="acts"><button class="btn" id="imx">Annulla</button><button class="btn pri" id="imgo" ${ok&&p.out.length?'':'disabled'}>Importa ${ok?p.out.length:0} movimenti</button></div></div>`}
