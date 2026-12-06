@@ -6,5 +6,7 @@ export default {
   projectId: "gestione-conti-famiglia",
   storageBucket: "gestione-conti-famiglia.firebasestorage.app",
   messagingSenderId: "855833713648",
+  // Facoltativo, rende più rapido il backup su Google Drive (vedi istruzioni):
+  googleClientId: "",
   appId: "1:855833713648:web:e471d2586631f55d8ddb35"
 };
