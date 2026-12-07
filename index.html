@@ -141,11 +141,17 @@ main{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,36px) 40px}
 .flt{background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:4px 14px;margin-bottom:14px}
 .flt summary{cursor:pointer;padding:10px 0;font-weight:700;list-style:none}.flt summary::-webkit-details-marker{display:none}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding-bottom:12px}
-.grp{background:var(--card);border-radius:16px;box-shadow:var(--sh);margin-bottom:10px;overflow:hidden}
-.grp summary{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;list-style:none}.grp summary::-webkit-details-marker{display:none}
-.grp summary .g{flex:1}.grp summary .t{font-weight:700}
-.grp summary::after{content:"›";font-size:22px;color:var(--mut);transition:transform .2s}.grp[open] summary::after{transform:rotate(90deg)}
-.grp .body{padding:0 16px 6px;border-top:1px solid var(--line)}
+.grp{background:var(--card);border-radius:16px;box-shadow:var(--sh);margin-bottom:12px;overflow:hidden}
+.grp summary{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;list-style:none;background:var(--soft);border-left:5px solid var(--gc,var(--acc))}.grp summary::-webkit-details-marker{display:none}
+.grp summary .av{width:34px;height:34px;font-size:13px;border-radius:10px}.grp summary .g{flex:1}.grp summary .t{font-weight:800;font-size:15px}.grp summary .meta{font-size:12.5px}
+.grp summary>.num{font-size:15px}.grp summary::after{content:"›";font-size:22px;color:var(--mut);transition:transform .2s}.grp[open] summary::after{transform:rotate(90deg)}
+.grp .body{padding:0 10px 4px}
+.tr{all:unset;box-sizing:border-box;display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;color:var(--ink);font:inherit;border-radius:10px}
+.tr.nd{grid-template-columns:minmax(0,1fr) auto}.tr:last-child{border-bottom:0}.tr:hover{background:var(--soft)}.tr:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.dt{display:flex;flex-direction:column;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;background:var(--soft);line-height:1.05}.dt b{font-size:18px;font-weight:800}.dt small{font-size:11px;color:var(--mut);font-weight:600}
+.tm{display:flex;flex-direction:column;gap:2px;min-width:0}.tt{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ts{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);min-width:0}.ts .dot{flex:none;width:9px;height:9px;border-radius:3px;background:var(--c)}.ts{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.tg .tag{font-size:11px;padding:0 7px;line-height:18px}.ta{font-size:15px;text-align:right;align-self:start;padding-top:3px}
 .tb{width:100%;border-collapse:collapse;font-size:14px}.tb th{text-align:right;font-size:12px;color:var(--mut);font-weight:600;padding:6px 10px;white-space:nowrap}.tb th:first-child,.tb td:first-child{text-align:left;white-space:nowrap}.tb td{padding:10px;border-top:1px solid var(--line);text-align:right}.tb tfoot td{font-weight:800;border-top:2px solid var(--line)}.scroll{overflow-x:auto}
 .bud{padding:12px 0;border-bottom:1px solid var(--line)}.bud:last-child{border:0}.bh{display:flex;align-items:center;gap:10px}.bh .g{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kp{grid-column:span 12;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.kp>div{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:var(--sh)}.kp b{display:block;font-size:clamp(19px,2.4vw,24px);margin:2px 0}.kp small{font-size:12.5px;display:block}
@@ -335,14 +341,17 @@ const opts=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'sel
 function navHtml(){const v=cur();return Object.keys(NAVL).map(k=>`<a href="#${k}" ${k===v?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24">${IC[k]}</svg>${NAVL[k]}</a>`).join('')}
 function periodCtl(){return `<div class="ctl"><div class="seg" role="group" aria-label="Periodo">${Object.entries(PER).map(([k,l])=>`<button data-per="${k}" aria-pressed="${st.per===k}">${l}</button>`).join('')}</div>
   <div class="nav3">${st.per==='all'?'':'<button class="rb" data-shift="-1" aria-label="Periodo precedente">‹</button>'}<span class="lab">${esc(pLabel(st.per,st.a))}</span>${st.per==='all'?'':`<button class="rb" data-shift="1" aria-label="Periodo successivo">›</button><button class="btn" data-today style="min-height:42px">Oggi</button>`}</div></div>`}
-function txRow(id,t,amt){
+function txRow(id,t,amt,noDate){
   const sp=t.type!=='tr'&&Array.isArray(t.parts)&&t.parts.length>1,a=amt??t.amount,part=sp&&Math.abs(a-t.amount)>0.004;
-  const cn=sp?[...new Set(t.parts.map(p=>nm('cat',p.cat,'Senza categoria')))].join(', '):catName(t);
-  const meta=[t.type==='tr'?accName(t.acc)+' → '+accName(t.to):accName(t.acc)];if(t.type!=='tr'){if(sp)meta.unshift(cn);else if(t.note)meta.unshift(cn+(t.sub?' › '+t.sub:''));else if(t.sub)meta.unshift(t.sub)}
   const who=S.per[t.who],met=sp?null:S.met[t.met],veh=t.v&&S.veh[t.v.id];
+  const cn=t.type==='tr'?'Trasferimento':sp?[...new Set(t.parts.map(p=>nm('cat',p.cat,'Senza categoria')))].join(', '):catName(t)+(t.sub?' › '+t.sub:'');
+  const title=t.note||(sp?'Spesa suddivisa':veh?(t.v.k==='fuel'?'Rifornimento':t.v.k==='serv'?((t.v.items||[]).join(', ')||'Manutenzione'):(t.v.et||'Spesa veicolo')):t.type==='tr'?'Trasferimento':catName(t));
+  const sub=[t.note||sp||veh?cn:(t.sub||''),t.type==='tr'?accName(t.acc)+' → '+accName(t.to):accName(t.acc)].filter(Boolean).join(' · ');
   const vinfo=veh?[veh.name,t.v.odo?fmtKm(t.v.odo):'',t.v.q?fmtQ(t.v.q,veh):''].filter(Boolean).join(' · '):'';
-  const c=sp?col(S.cat[t.parts[0].cat]&&S.cat[t.parts[0].cat].color):catColor(t);
-  return `<div class="row"><span class="av" style="--c:${c}">${t.type==='tr'?'⇄':veh?CARI:sp?'÷':esc(ini(catName(t)))}</span><div class="g"><div class="t">${esc(t.note||(sp?'Spesa suddivisa':veh?(t.v.k==='fuel'?'Rifornimento':t.v.k==='serv'?((t.v.items||[]).join(', ')||'Manutenzione'):(t.v.et||'Spesa veicolo')):catName(t)))}</div><div class="meta"><span>${esc(meta.join(' · '))}</span>${who?`<span class="tag" style="color:${col(who.color)}">${esc(who.name)}</span>`:''}${met?`<span class="tag">${esc(met.name)}</span>`:''}${sp?`<span class="tag">${part?'parte di '+esc(eur(t.amount)):'suddivisa in '+t.parts.length}</span>`:''}${vinfo?`<span class="tag">${esc(vinfo)}</span>`:''}${t.rec?'<span class="tag">ricorrente</span>':''}${arcOf[id]?'<span class="tag">archiviato</span>':''}</div></div><span class="num ${cls(t)}">${sgn(t)}${esc(eur(a))}</span><button class="ibtn" data-edit-tx="${esc(id)}" aria-label="Modifica">${PEN}</button></div>`}
+  const c=t.type==='tr'?'#2747e8':sp?col(S.cat[t.parts[0].cat]&&S.cat[t.parts[0].cat].color):catColor(t);
+  const tags=[who?`<span class="tag" style="color:${col(who.color)}">${esc(who.name)}</span>`:'',met?`<span class="tag">${esc(met.name)}</span>`:'',sp?`<span class="tag">${part?'parte di '+esc(eur(t.amount)):'suddivisa in '+t.parts.length}</span>`:'',vinfo?`<span class="tag">${esc(vinfo)}</span>`:'',t.rec?'<span class="tag">ricorrente</span>':'',arcOf[id]?'<span class="tag">archiviato</span>':''].join('');
+  const d=pd(t.date),oy=d.getFullYear()!==new Date().getFullYear();
+  return `<button class="tr${noDate?' nd':''}" data-edit-tx="${esc(id)}" aria-label="Modifica: ${esc(title)}, ${esc(fmtY(t.date))}, ${esc(eur(a))}">${noDate?'':`<span class="dt"><b>${d.getDate()}</b><small>${MESI[d.getMonth()].slice(0,3)}${oy?' '+String(d.getFullYear()).slice(2):''}</small></span>`}<span class="tm"><span class="tt">${esc(title)}</span><span class="ts"><i class="dot" style="--c:${c}"></i>${esc(sub)}</span>${tags?`<span class="tg">${tags}</span>`:''}</span><span class="ta num ${cls(t)}">${sgn(t)}${esc(eur(a))}</span></button>`}
 function bars(rows,emptyMsg,filterKey){if(!rows.length)return `<div class="empty">${emptyMsg}</div>`;const mx=rows[0][2]||1;
   return rows.map(([id,label,v,c,extra])=>`<div class="lg"><button ${filterKey?`data-goto="${filterKey}" data-id="${esc(id)}"`:''} style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="g" style="font-weight:600">${esc(label)}</span><span class="num">${esc(eur(v))}${extra||''}</span></div><div class="bar"><i style="width:${(v/mx*100).toFixed(1)}%;--c:${c}"></i></div></button></div>`).join('')}
 
@@ -409,7 +418,7 @@ function vTx(){
   if(timeG)gs.sort((a,b)=>a.k<b.k?1:-1);else gs.sort((a,b)=>(b.o+b.i)-(a.o+a.i));
   const gmx=Math.max(1,...gs.map(g=>g.o+g.i));
   const groups=gs.map(g=>{const[label,c,a]=gInfo(st.gb,g.k),key=st.gb+'|'+g.k,open=st.exp[key]??(timeG||st.gb==='none'||gs.length===1);const net=g.i-g.o;
-    return `<details class="grp" data-g="${esc(key)}" ${open?'open':''}><summary><span class="av" style="--c:${c}">${esc(a)}</span><div class="g"><div class="t">${esc(label)}</div><div class="meta"><span>${g.items.size} moviment${g.items.size===1?'o':'i'}</span>${g.i?`<span class="in">+${esc(eur(g.i))}</span>`:''}${g.o?`<span class="out">−${esc(eur(g.o))}</span>`:''}</div>${timeG?'':`<div class="bar" style="max-width:260px"><i style="width:${((g.o+g.i)/gmx*100).toFixed(1)}%;--c:${c}"></i></div>`}</div><span class="num ${net<0?'out':net>0?'in':''}">${esc(eur(net))}</span></summary><div class="body">${[...g.items].map(([id,x])=>txRow(id,x.t,x.amt)).join('')}</div></details>`}).join('');
+    return `<details class="grp" data-g="${esc(key)}" ${open?'open':''}><summary style="--gc:${c}"><span class="av" style="--c:${c}">${esc(a)}</span><div class="g"><div class="t">${esc(label)}</div><div class="meta"><span>${g.items.size} moviment${g.items.size===1?'o':'i'}</span>${g.i?`<span class="in">+${esc(eur(g.i))}</span>`:''}${g.o?`<span class="out">−${esc(eur(g.o))}</span>`:''}</div>${timeG?'':`<div class="bar" style="max-width:260px"><i style="width:${((g.o+g.i)/gmx*100).toFixed(1)}%;--c:${c}"></i></div>`}</div><span class="num ${net<0?'out':net>0?'in':''}">${esc(eur(net))}</span></summary><div class="body">${[...g.items].map(([id,x])=>txRow(id,x.t,x.amt,st.gb==='day')).join('')}</div></details>`}).join('');
   const sel=(id,lbl,first,arr,v)=>`<select id="${id}" aria-label="${lbl}"><option value="">${first}</option>${arr}</select>`;
   return `<div class="ph" style="margin-bottom:12px"><h2>Movimenti</h2><div class="acts" style="margin:0"><a class="btn" href="#query" style="display:inline-grid;place-items:center;text-decoration:none;color:var(--ink)">Ricerca avanzata</a><button class="btn" id="csv">Copia CSV</button></div></div>`+periodCtl()+
   `<div class="gbr"><label for="fgb">Raggruppa per</label><select id="fgb">${opts(Object.entries(GB),st.gb)}</select></div>
@@ -899,7 +908,7 @@ async function acOpenFiles(fl){const files=[];try{for(const f of fl){if(/\.(abp|
 function acPlan(){const A=st.ac,rows=[],used=new Set(),byC=new Map();
   for(const[id,t]of Object.entries(S.tx)){if(!t.date)continue;const c=Math.round((+t.amount||0)*100);if(!byC.has(c))byC.set(c,[]);byC.get(c).push([id,t])}
   const srcs=new Set(Object.values(S.tx).filter(t=>t.v&&t.v.src).map(t=>t.v.src));
-  for(const v of A.data.veh){const vid=A.map[v.xid],al=[v.name,...(vid&&S.veh[vid]?[S.veh[vid].name]:[])].map(norm);
+  for(const v of A.data.veh){const vid=A.map[v.xid];if(vid==='__skip')continue;const al=[v.name,...(vid&&S.veh[vid]?[S.veh[vid].name]:[])].map(norm);
     for(const r of v.recs){if(r.k==='sold'&&!A.sold)continue;const src='acar:'+(v.plate||norm(v.name))+':'+r.rid;
       if(!(r.amount>0)){rows.push({v,r,src,st:'empty'});continue}if(srcs.has(src)){rows.push({v,r,src,st:'skip'});continue}
       let best=null,bs=-1e9;for(const[id,t]of byC.get(Math.round(r.amount*100))||[]){if(used.has(id))continue;if(t.type!==(r.k==='sold'?'in':'out'))continue;if(t.v&&(t.v.src||(vid&&t.v.id!==vid)))continue;
@@ -920,7 +929,7 @@ function acPanel(){const A=st.ac,close='<button class="btn" id="ac_x">Chiudi</bu
   return head+intro+`<div class="grid">
   <div class="p w"><h3>Veicoli nel file</h3>${A.data.veh.map(v=>{const c=k=>v.recs.filter(r=>r.k===k).length,d=v.recs.length?fmtY(v.recs[0].date)+' – '+fmtY(v.recs[v.recs.length-1].date):'';
     return `<div class="row" style="flex-wrap:wrap"><span class="av" style="--c:#2747e8">${CARI}</span><div class="g" style="min-width:180px"><div class="t">${esc(v.name)}${v.plate?' · '+esc(v.plate):''}</div><div class="meta">${esc([v.model,v.year].filter(Boolean).join(' '))} · ${c('fuel')} rifornimenti, ${c('serv')} manutenzioni, ${c('exp')} spese${v.trips?`, ${v.trips} viaggi (non importati)`:''}${d?' · '+esc(d):''}</div></div>
-    <div style="min-width:200px;flex:1"><label for="ac_v_${esc(v.xid)}" style="margin:4px 0">Importa in</label><select id="ac_v_${esc(v.xid)}">${opts([...vehs().map(([id,x])=>[id,x.name]),['__new','Nuovo veicolo «'+v.name+'»']],A.map[v.xid])}</select></div></div>`}).join('')}</div>
+    <div style="min-width:200px;flex:1"><label for="ac_v_${esc(v.xid)}" style="margin:4px 0">Importa in</label><select id="ac_v_${esc(v.xid)}">${opts([...vehs().map(([id,x])=>[id,x.name]),['__new','Nuovo veicolo «'+v.name+'»'],['__skip','Non importare']],A.map[v.xid])}</select></div></div>`}).join('')}</div>
   ${keys.length?`<div class="p w"><h3>Tipi di intervento e di spesa</h3><p class="mut sm" style="margin-top:0">${keys.some(k=>!A.names[k])?'aCar esporta solo un numero per ogni tipo: scrivi il nome che corrisponde (lo trovi aprendo l’intervento in aCar), oppure aggiungi il backup completo. Quelli lasciati vuoti diventano “Altro”.':'Nomi letti dal backup di aCar: puoi correggerli.'}</p><div class="mp">${keys.map(k=>`<div><label for="ac_n_${esc(k.replace(':','_'))}">${k[0]==='s'?'Intervento':'Spesa'} n. ${esc(k.slice(2))} · ${kc[k]||0} volt${kc[k]===1?'a':'e'}</label><input id="ac_n_${esc(k.replace(':','_'))}" list="${k[0]==='s'?'ac_sl':'ac_el'}" value="${esc(A.names[k])}" placeholder="es. ${k[0]==='s'?'Tagliando':'Bollo'}"></div>`).join('')}</div><datalist id="ac_sl">${SERV.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><datalist id="ac_el">${Object.keys(EXPT).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div>`:''}
   <div class="p w"><h3>Abbinamento con le spese già registrate</h3><p class="mut sm" style="margin-top:0">Una spesa di aCar viene abbinata a un movimento esistente con lo stesso importo e una data vicina; a parità, vince quello che nella nota ha il nome del veicolo o i km. Il movimento abbinato mantiene conto, categoria, metodo e persona, e riceve i dati del veicolo.</p>
    <div class="mp"><div><label for="ac_tol">Differenza di data ammessa</label><select id="ac_tol">${opts([['0','Stesso giorno'],['1','± 1 giorno'],['3','± 3 giorni'],['7','± 7 giorni']],String(A.tol))}</select></div>
@@ -930,9 +939,9 @@ function acPanel(){const A=st.ac,close='<button class="btn" id="ac_x">Chiudi</bu
    ${hasSold?`<label class="chk"><input type="checkbox" id="ac_sold" ${A.sold?'checked':''}> Importa anche la vendita del veicolo come entrata</label>`:''}</div>
   <div class="p w"><div class="tot" style="box-shadow:none;background:var(--soft);margin:0 0 10px"><span><b>${cnt('match')}</b> abbinate a spese esistenti · <b>${cnt('new')}</b> nuove</span><span class="mut sm">${cnt('skip')?cnt('skip')+' già importate · ':''}${cnt('empty')?cnt('empty')+' senza importo (saltate)':''}</span></div>
    <div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Veicolo</th><th>Dettaglio</th><th>Km</th><th>Importo</th><th>Esito</th></tr></thead><tbody>${rows.slice().reverse().slice(0,40).map(x=>{const t=x.tx&&S.tx[x.tx];return `<tr><td>${esc(fmtY(x.r.date))}</td><td>${esc(x.v.name)}</td><td>${esc(acDesc(x.r))}</td><td class="num">${x.r.odo?esc(fmtKm(x.r.odo)):''}</td><td class="num">${esc(eur(x.r.amount))}</td><td style="text-align:left"><span class="tag" style="color:${stl[x.st][1]}">${stl[x.st][0]}</span>${t?`<div class="meta">${esc(fmtY(t.date)+' · '+(t.note||catName(t)))}</div>`:''}</td></tr>`}).join('')}</tbody></table></div>${rows.length>40?`<p class="mut sm">Mostrate le 40 più recenti su ${rows.length}.</p>`:''}
-   <div class="acts"><button class="btn" id="ac_x2">Annulla</button><button class="btn pri" id="ac_go" ${cnt('match')+cnt('new')&&A.acc?'':'disabled'}>Importa ${cnt('match')+cnt('new')} spese</button></div></div></div>`}
+   <div class="acts"><button class="btn" id="ac_x2">Annulla</button>${cnt('match')?'<button class="btn" id="ac_exm">Esporta abbinate (CSV)</button>':''}${cnt('new')?'<button class="btn" id="ac_exn">Esporta da creare (CSV)</button>':''}<button class="btn pri" id="ac_go" ${cnt('match')+cnt('new')&&A.acc?'':'disabled'}>Importa ${cnt('match')+cnt('new')} spese</button></div></div></div>`}
 async function acImport(){const A=st.ac;if(!A||A.busy)return;const rows=acPlan().filter(x=>x.st==='match'||x.st==='new');A.busy={done:0,total:rows.length};render();
-  const vmap={};for(const v of A.data.veh){let id=A.map[v.xid];if(id==='__new'||!S.veh[id]){id=nid();let name=v.name;if(vehs().some(([,x])=>norm(x.name)===norm(name)))name+=v.plate?' '+v.plate:' (aCar)';
+  const vmap={};for(const v of A.data.veh){let id=A.map[v.xid];if(id==='__skip')continue;if(id==='__new'||!S.veh[id]){id=nid();let name=v.name;if(vehs().some(([,x])=>norm(x.name)===norm(name)))name+=v.plate?' '+v.plate:' (aCar)';
       if(!(await wput('veh',id,{name,model:v.model,plate:v.plate,year:v.year,fuel:'benzina',odo0:0,date0:today(),acc:A.acc,note:'Importato da aCar',color:freeCol('veh'),rem:[]})))return acStop();S.veh[id]=S.veh[id]||{name,fuel:'benzina'}}vmap[v.xid]=id}
   const tc=trCat(),subs=new Set();let ok=0,ts=Date.now();
   for(const x of rows){const r=x.r,vid=vmap[x.v.xid],veh=S.veh[vid];let doc;
@@ -946,6 +955,12 @@ async function acImport(){const A=st.ac;if(!A||A.busy)return;const rows=acPlan()
   const c=S.cat[tc];if(c&&subs.size){const ns=[...subs].filter(s=>!(c.subs||[]).includes(s));if(ns.length)await wput('cat',tc,{...c,subs:[...(c.subs||[]),...ns].slice(0,60)})}
   await flush();if(!db)saveLocal();st.ac=null;st.veh=Object.values(vmap)[0]||st.veh;st.per='all';
   const done=new Set(rows.map(x=>x.tx).filter(Boolean)),cand=lkRows().filter(x=>!done.has(x.id));if(cand.length){lkInit();toast(`Importate ${ok} spese da aCar. Trovate ${cand.length} altre spese da collegare dalle note.`)}else toast(`Importate ${ok} spese da aCar.`);render()}
+function acCsv(which){const rows=acPlan().filter(x=>which.includes(x.st)),E={match:'abbinata',new:'da creare',skip:'già importata',empty:'senza importo'},K={fuel:'Rifornimento',serv:'Manutenzione',exp:'Spesa',sold:'Vendita'};
+  const out=[['Esito','Veicolo','Targa','Tipo','Data','Km','Litri','Prezzo al litro','Pieno','Importo','Dettaglio','Luogo e note','ID aCar','Movimento: data','Movimento: importo','Movimento: conto','Movimento: categoria','Movimento: metodo','Movimento: nota','Movimento: ID originale','Movimento: ID']];
+  const f=n=>n==null||n===''?'':String(n).replace('.',',');
+  for(const x of rows){const r=x.r,t=x.tx?S.tx[x.tx]:null;out.push([E[x.st],x.v.name,x.v.plate,K[r.k]||r.k,r.date,r.odo?Math.round(r.odo):'',f(r.q),f(r.ppl),r.k==='fuel'?(r.full?'sì':'no'):'',f(r.amount),acDesc(r),[r.place,r.notes].filter(Boolean).join(' – '),r.rid,
+    t?t.date:'',t?f(t.amount):'',t?accName(t.acc):'',t?(t.type==='tr'?'Trasferimento':nm('cat',t.cat,'')+(t.sub?' › '+t.sub:'')):'',t?nm('met',t.met,''):'',t?t.note||'':'',t?t.oid||'':'',x.tx||''])}
+  return '\ufeff'+out.map(r=>r.map(c=>{c=String(c??'');return/[;"\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')).join('\r\n')}
 function acStop(){if(st.ac)st.ac.busy=null;render();return false}
 
 /* ---------- collegare le spese dalle note (Expense Manager) ---------- */
@@ -1415,7 +1430,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='login')return login();if(b.id==='logout'){if(FB)FB.F.signOut(FB.auth);return}
   if(b.id==='csv'){const csv=csvAll(filtered());try{await navigator.clipboard.writeText(csv);toast('CSV copiato: incollalo in Excel o Fogli Google.')}catch(x){toast('Copia non consentita da questo browser.')}}
   if(ds.acOpen!=null){st.lk=null;st.ac={};if(location.hash!=='#veicoli')location.hash='#veicoli';return render()}if(ds.lkOpen!=null){st.ac=null;lkInit();return render()}
-  if(b.id==='ac_x'||b.id==='ac_x2'){st.ac=null;return render()}if(b.id==='ac_go')return acImport();
+  if(b.id==='ac_x'||b.id==='ac_x2'){st.ac=null;return render()}if(b.id==='ac_exm')return saveFile('acar-abbinate-'+today()+'.csv',acCsv(['match']));if(b.id==='ac_exn')return saveFile('acar-da-creare-'+today()+'.csv',acCsv(['new']));if(b.id==='ac_go')return acImport();
   if(b.id==='lk_x'||b.id==='lk_x2'){st.lk=null;return render()}if(b.id==='lk_go')return lkApply();
   if(ds.mkveh){const id=nid(),name=ds.mkveh;await put('veh',id,{name,model:'',plate:'',fuel:'benzina',year:'',odo0:0,date0:today(),acc:'',note:'',color:freeCol('veh'),rem:[]});if(st.lk)st.lk.alias[id]=name;if(!db)render();toast('Veicolo «'+name+'» creato.');return}
   if(b.id==='lk_all'){const rs=lkRows(),any=rs.some(x=>!st.lk.off[x.id]);st.lk.off={};if(any)rs.forEach(x=>st.lk.off[x.id]=true);return render()}
