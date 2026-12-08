@@ -192,7 +192,8 @@ nav.bot a.nb{display:none}
 .rck{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .lgd{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:13px}.lgd span{display:inline-flex;align-items:center;gap:6px}.lgd i{display:inline-block;width:14px;height:10px;border-radius:3px}
 .dns{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:center}.dn{margin:0;text-align:center}.dn figcaption{font-size:12px;color:var(--mut);margin-top:2px;max-width:200px}
-html[data-role=visitor] .fab{display:none}
+html[data-role=visitor] .fab,html[data-nofab="1"] .fab{display:none}
+.rsr{align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}.rsr span{font-size:13.5px}.rsbox{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
 .nsug{margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}
 .nsi{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;width:100%;padding:9px 12px;cursor:pointer;border-top:1px solid var(--line)}.nsi:first-child{border-top:0}.nsi:hover,.nsi:focus-visible{background:var(--soft)}.nsi .nt{font-weight:600;color:var(--ink)}.nsi mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .bhist{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.bhist span{display:flex;flex-direction:column;align-items:center;min-width:30px}.bhist b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);font-size:13px}.bhist small{font-size:10.5px;color:var(--mut)}
@@ -827,7 +828,7 @@ function applyRules(t0,force){const R=Object.values(S.rul||{}).filter(r=>r.on!==
     if(did)hits.push(r.name||'senza nome');if(r.stop)break}
   return{t,hits}}
 function rulTab(){const R=Object.entries(S.rul||{}).sort((a,b)=>(a[1].ord||0)-(b[1].ord||0));const T=st.rtest;
-  return `<div class="grid"><div class="p w"><h3>Regole automatiche</h3><p class="mut sm" style="margin:0">Completano i movimenti da sole. Esempio: se la nota contiene “esselunga” allora categoria Alimentari › Supermercato. Valgono quando scrivi la nota di un nuovo movimento, quando importi un file e, se vuoi, sui movimenti già registrati. Si applicano in ordine, dall’alto.</p></div>
+  return `<div class="grid">${rsPanel()}<div class="p w"><h3>Regole automatiche</h3><p class="mut sm" style="margin:0">Completano i movimenti da sole. Esempio: se la nota contiene “esselunga” allora categoria Alimentari › Supermercato. Valgono quando scrivi la nota di un nuovo movimento, quando importi un file e, se vuoi, sui movimenti già registrati. Si applicano in ordine, dall’alto.</p></div>
   <div class="p w">${R.map(([id,r],i)=>`<div class="row"><span class="av" style="--c:${r.on===false?'var(--mut)':'var(--acc)'}">${i+1}</span><div class="g"><div class="t">${esc(r.name||'Regola')}</div><div class="meta" style="white-space:normal">${esc(rDesc(r))}${r.on===false?' · <b>spenta</b>':''}${r.over?' · sovrascrive':''}${r.stop?' · ferma le successive':''}</div>
      ${T&&T.id===id?`<div class="sm" style="margin-top:6px">${T.n?`Corrisponde a ${T.m} movimenti; ne cambierebbe <b>${T.n}</b>. <button class="btn pri" data-rapply="${esc(id)}" style="min-height:34px">Applica a ${T.n}</button>`:`Corrisponde a ${T.m} movimenti, nessuno da cambiare.`}</div>`:''}</div>
      <span class="acts" style="margin:0;flex-wrap:nowrap"><button class="ibtn" data-rup="${esc(id)}" ${i?'':'disabled'} aria-label="Sposta su">↑</button><button class="btn" data-rtest="${esc(id)}" style="min-height:36px">Prova</button><button class="ibtn" data-edit-rul="${esc(id)}" aria-label="Modifica">${PEN}</button></span></div>`).join('')||'<div class="empty">Nessuna regola. Usa “+ Nuova regola”, oppure apri un movimento e scegli “Crea una regola da questo movimento”.</div>'}</div></div>`}
@@ -857,6 +858,41 @@ async function saveRul(){readRul();const d=draft,e=$('#f_err');if(!d.conds.lengt
   const id=d.id||nid();if(await put('rul',id,o)){closeSheet();toast('Regola salvata. Usa “Prova” per applicarla ai movimenti già registrati.');st.rtest=null}}
 async function rulUp(id){const R=Object.entries(S.rul).sort((a,b)=>(a[1].ord||0)-(b[1].ord||0)),i=R.findIndex(x=>x[0]===id);if(i<1)return;
   const[a,b]=[R[i-1],R[i]];await wput('rul',a[0],{...a[1],ord:b[1].ord||i});await wput('rul',b[0],{...b[1],ord:a[1].ord||i-1});await flush();if(!db)saveLocal();render()}
+/* ---------- proposte di regole dai movimenti già registrati ---------- */
+const RSTOP=new Set('del della dello delle degli dei di da dal dalla per con the and spa srl snc sas sap via viale piazza pagamento pagam pag acquisto acquisti spesa spese bonifico addebito addebiti accredito pos carta bancomat prelievo commissione commissioni sdd rid fattura fatt rif num numero presso c/o mese anno euro eur total totale online web app'.split(' '));
+const rTok=n=>fold(n).replace(/[^a-z\s]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!RSTOP.has(w));
+const ruleCovers=(key,type)=>Object.values(S.rul||{}).some(r=>r.on!==false&&(r.conds||[]).some(c=>c.f==='note'&&c.op!=='nhas'&&c.v&&(fold(key).includes(fold(c.v))||fold(c.v).includes(fold(key)))));
+/* per una parola chiave: quante volte compare nelle note, e quanto spesso con la stessa categoria, sottocategoria, persona e metodo */
+function keyStats(key,type,pool){const k=fold(key);const M=pool.filter(t=>t.type===type&&!(Array.isArray(t.parts)&&t.parts.length>1)&&fold(t.note||'').includes(k));if(M.length<3)return null;
+  const top=f=>{const c={};for(const t of M){const v=f(t);if(v)c[v]=(c[v]||0)+1}const e=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return e?[e[0],e[1]/M.length]:[null,0]};
+  const[cat,pc]=top(t=>S.cat[t.cat]?t.cat:'');if(!cat||pc<0.85)return null;const[sub,ps]=top(t=>t.cat===cat&&t.sub?t.sub:''),[who,pw]=top(t=>S.per[t.who]?t.who:''),[met,pm]=top(t=>S.met[t.met]?t.met:'');
+  const acts=[{a:'cat',v:cat,...(sub&&ps>=0.8?{v2:sub}:{})}];if(who&&pw>=0.9)acts.push({a:'who',v:who});if(met&&pm>=0.9)acts.push({a:'met',v:met});
+  const fill=M.filter(t=>!t.cat||(acts[0].v2&&t.cat===cat&&!t.sub)||(acts.some(a=>a.a==='who')&&!t.who)||(acts.some(a=>a.a==='met')&&!t.met)).length;
+  return{key,type,n:M.length,pur:pc,acts,fill}}
+function ruleSuggest(){const pool=Object.values(S.tx),cand=new Map();
+  for(const t of pool){if(t.type==='tr'||!t.note)continue;const w=rTok(t.note);if(!w.length)continue;for(const k of [w[0],w.length>1?w[0]+' '+w[1]:null])if(k){const id=t.type+'|'+k;cand.set(id,(cand.get(id)||0)+1)}}
+  const out=[],done=new Set();
+  for(const[id,c]of[...cand].filter(x=>x[1]>=3).sort((a,b)=>a[0].split(' ').length-b[0].split(' ').length||b[1]-a[1])){const[type,key]=id.split('|');
+    if(key.includes(' ')&&done.has(type+'|'+key.split(' ')[0]))continue;if(ruleCovers(key,type))continue;const s=keyStats(key,type,pool);if(!s)continue;done.add(type+'|'+key);out.push(s)}
+  return out.sort((a,b)=>b.n-a.n).slice(0,40)}
+const rsDesc=s=>{const a=s.acts.map(a=>a.a==='cat'?nm('cat',a.v,'?')+(a.v2?' › '+a.v2:''):a.a==='who'?'persona '+nm('per',a.v,'?'):'metodo '+nm('met',a.v,'?')).join(', ');return `nota contiene “${s.key}” → ${a}`};
+const rsRule=s=>({name:s.key.charAt(0).toUpperCase()+s.key.slice(1),on:true,any:false,over:false,stop:false,conds:[{f:'note',op:'has',v:s.key},...(s.type==='in'?[{f:'type',op:'is',v:'in'}]:[])],acts:s.acts});
+function rsPanel(){const P=st.rsug;if(!P)return `<div class="p w"><div class="ph" style="margin:0"><div><h3 style="margin:0">Proponi regole dai movimenti</h3><p class="mut sm" style="margin:4px 0 0">Raggruppa i movimenti con note simili e propone le regole da creare.</p></div><button class="btn pri" id="rs_open">Analizza</button></div></div>`;
+  const n=P.filter(x=>x.on).length;
+  return `<div class="p w" style="border:2px solid var(--acc)"><div class="ph"><h3 style="margin:0">Regole proposte (${P.length})</h3><button class="btn" id="rs_x" style="min-height:36px">Chiudi</button></div>
+   ${P.length?`<p class="sm mut" style="margin:0 0 6px">Per ogni parola: quanti movimenti la contengono e quanti hanno già quella categoria.</p>${P.map((s,i)=>`<label class="ck lnr rsr"><input type="checkbox" data-rsi="${i}" ${s.on?'checked':''}><span><b>${esc(rsDesc(s))}</b><br><small class="mut">${s.n} movimenti ${s.type==='in'?'in entrata':'in uscita'} · ${Math.round(s.pur*100)}% già così${s.fill?` · ne completerebbe ${s.fill}`:''}</small></span></label>`).join('')}
+    <label class="ck" style="margin-top:8px"><input type="checkbox" id="rs_ap" ${st.rsAp!==false?'checked':''}><span>Applica subito ai movimenti già registrati (riempie solo i campi vuoti)</span></label>
+    <p style="margin:10px 0 0"><button class="btn pri" id="rs_go" ${n?'':'disabled'}>Crea ${n} regol${n===1?'a':'e'}</button> <button class="btn" id="rs_all">Tutte / nessuna</button></p>`:'<div class="empty">Nessuna proposta: servono almeno 3 movimenti con la stessa parola nella nota e quasi sempre la stessa categoria, non già coperti da una regola.</div>'}</div>`}
+async function rsCreate(){const P=(st.rsug||[]).filter(x=>x.on);if(!P.length)return;let ord=Math.max(0,...Object.values(S.rul||{}).map(r=>r.ord||0));const ids=[];
+  for(const s of P){const id=nid();ids.push(id);if(!(await wput('rul',id,{...rsRule(s),ord:++ord})))return}await flush();if(!db)saveLocal();let ch=0;
+  if(st.rsAp!==false){for(const[tid,t]of Object.entries(S.tx)){const x=applyRules(t);if(x.hits.length){await wput('tx',tid,x.t);ch++}}await flush();if(!db)saveLocal()}
+  st.rsug=null;render();toast(`Create ${P.length} regol${P.length===1?'a':'e'}${ch?`, completati ${ch} movimenti`:''}.`,async()=>{for(const id of ids)await wdel('rul',id);await flush();if(!db)saveLocal();render();toast('Regole tolte (i movimenti già completati restano).')})}
+/* mentre inserisci: movimenti simili senza regola → proponi */
+function txRuleSuggest(d){if(!isOwn()||d.type==='tr'||!d.note)return null;const w=rTok(d.note);if(!w.length)return null;const no=new Set(SET.rno||[]);
+  for(const k of[w.length>1?w[0]+' '+w[1]:null,w[0]].filter(Boolean)){if(no.has(d.type+'|'+k)||ruleCovers(k,d.type))continue;const s=keyStats(k,d.type,Object.values(S.tx));if(s&&s.n>=3)return s}return null}
+function rsTxBox(d){const s=d.rsg;if(!s)return'';return `<div class="gi rsbox"><b>Hai già ${s.n} movimenti simili</b><p class="sm" style="margin:4px 0">Regola proposta: <b>${esc(rsDesc(s))}</b>. Così i prossimi si compilano da soli.</p>
+  <p style="margin:6px 0 0"><button type="button" class="btn pri" id="rsg_ok" style="min-height:38px">Crea la regola</button> <button type="button" class="btn" id="rsg_no" style="min-height:38px">No, grazie</button></p></div>`}
+
 function rulFromTx(){readTx();const d=draft,c=[];if(d.note)c.push({f:'note',op:'has',v:d.note.split(/\s+/).slice(0,2).join(' ').toLowerCase()});else c.push({f:'note',op:'has',v:''});if(d.type!=='out')c.push({f:'type',op:'is',v:d.type});
   const a=[];if(d.cat)a.push({a:'cat',v:d.cat,v2:d.sub||''});if(d.who)a.push({a:'who',v:d.who});if(d.met)a.push({a:'met',v:d.met});if(!a.length)a.push({a:'cat',v:'',v2:''});
   closeSheet();setTimeout(()=>openRul(null,{name:d.note?d.note.slice(0,40):'',on:true,any:false,over:false,stop:false,conds:c,acts:a}),80)}
@@ -927,7 +963,7 @@ document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const b=document.getElementById('nsug');if(b){b.remove();e.stopPropagation()}}},true);
 function pickSug(b){const box=b.closest('.nsug'),e=box._L[+b.dataset.i],el=document.getElementById(b.dataset.nsfor);if(!el||!e)return;el.value=e.note;box.remove();
   const c=box._c;if(c.catEl&&!c.catEl.value&&e.cat&&[...c.catEl.options].some(o=>o.value===e.cat)){c.catEl.value=e.cat;c.catEl.dispatchEvent(new Event('change',{bubbles:true}))}if(el.id==='f_nt'&&draft&&!draft.id)return txRuleLive();el.focus()}
-function txRuleLive(){readTx();const d=draft,x=applyRules({...d},true);if(!x.hits.length){if(d.ruleHit){d.ruleHit='';$('#form').innerHTML=txForm()}return}
+function txRuleLive(){readTx();const d=draft,x=applyRules({...d},true);if(!x.hits.length){const had=d.ruleHit||d.rsg;d.ruleHit='';d.rsg=txRuleSuggest(d);if(had||d.rsg){$('#form').innerHTML=txForm();updSum()}return}d.rsg=null;
   for(const k of['cat','sub','who','met','note','tags','bill','loan'])if(x.t[k]!==undefined)d[k]=x.t[k];d.ruleHit=x.hits.join(', ');$('#form').innerHTML=txForm();updSum()}
 /* ---------- budget per periodi (uscite e entrate previste) ---------- */
 const MES3=MESI.map(m=>m.slice(0,3));
@@ -1928,7 +1964,7 @@ async function driveSave(name,mime,data){if(!user){toast('Accedi con Google per 
 
 const VIEWS={query:vQuery,budget:vBud,riepilogo:vHome,movimenti:vTx,veicoli:vVeh,report:vReport,ricorrenti:vRec,elenchi:vLists};
 const cur=()=>{const h=location.hash.slice(1);return VIEWS[h]&&viewOK(h)?h:(h==='conti'||h==='categorie')?'elenchi':'riepilogo'};
-function render(){document.documentElement.dataset.role=ROLE||'';$('#nav1').innerHTML=navHtml(1);$('#nav2').innerHTML=navHtml(0);
+function render(){document.documentElement.dataset.role=ROLE||'';setTimeout(()=>{const h=[...document.querySelectorAll('#view .ph')].find(p=>p.querySelector('h2'));document.documentElement.dataset.nofab=h&&h.querySelector('.btn.pri,[data-new],[data-new-rec],[data-new-bil]')?'1':''},0);$('#nav1').innerHTML=navHtml(1);$('#nav2').innerHTML=navHtml(0);
   const fe=document.activeElement,fid=fe&&fe.id&&$('#view').contains(fe)?fe.id:'';let pos=null;try{pos=fid&&fe.selectionStart}catch(x){}
   document.body.dataset.auth=st.auth||'';const W=$('#who');if(W)W.innerHTML=user?`<span>${esc(user.email)}</span><button class="btn" id="logout">Esci</button>`:'';$('#view').innerHTML=st.auth==='login'?vLogin():st.auth==='denied'?vDenied():VIEWS[cur()]();hookChart();document.querySelectorAll('.seg [aria-pressed=true]').forEach(b=>{const p=b.parentElement;if(b.offsetLeft+b.offsetWidth>p.clientWidth+p.scrollLeft||b.offsetLeft<p.scrollLeft)p.scrollLeft=b.offsetLeft-8});if(fid){const e=document.getElementById(fid);if(e&&e!==document.activeElement){e.focus({preventScroll:true});if(pos!=null)try{e.setSelectionRange(pos,pos)}catch(x){}}}lastV=cur()}
 
@@ -1959,7 +1995,7 @@ function txForm(){
   <div class="two"><div><label for="f_wh">${whoL}</label><select id="f_wh"><option value="">—</option>${opts(pl,d.who)}</select></div>${d.split&&d.type!=='tr'?'':`<div><label for="f_me">Metodo di pagamento</label><select id="f_me"><option value="">—</option>${opts(ml,d.met)}</select></div>`}</div>
   ${d.type==='out'&&vehs().length?`<label for="f_vh">Veicolo (facoltativo)</label><select id="f_vh"><option value="">—</option>${opts(vehs().map(([id,x])=>[id,x.name]),d.v?d.v.id:'')}</select>`:''}
   ${pl.length?'':'<p class="sm mut" style="margin:6px 0 0">Aggiungi le persone della famiglia da Impostazioni › Persone.</p>'}
-  <label for="f_nt">${d.split?'Descrizione generale':'Nota'}</label><input id="f_nt" value="${esc(d.note||'')}" placeholder="${d.split?'es. Spesa al supermercato':'es. Spesa Esselunga, rata mutuo…'}" maxlength="120" autocomplete="off">${d.ruleHit?`<p class="sm" style="margin:4px 0 0;color:var(--acc)">Regola applicata: ${esc(d.ruleHit)}</p>`:''}
+  <label for="f_nt">${d.split?'Descrizione generale':'Nota'}</label><input id="f_nt" value="${esc(d.note||'')}" placeholder="${d.split?'es. Spesa al supermercato':'es. Spesa Esselunga, rata mutuo…'}" maxlength="120" autocomplete="off">${d.ruleHit?`<p class="sm" style="margin:4px 0 0;color:var(--acc)">Regola applicata: ${esc(d.ruleHit)}</p>`:''}${rsTxBox(d)}
   <label for="f_tg">Etichette (facoltative, separate da virgola)</label><input id="f_tg" value="${esc(tagsOf(d).join(', '))}" placeholder="es. vacanza puglia 2026" autocomplete="off">
   ${d.type==='out'&&liabs().length?`<div class="two"><div><label for="f_ln">Rata di un debito</label><select id="f_ln"><option value="">—</option>${opts(liabs().map(([id,a])=>[id,a.name]),d.loan?d.loan.id:'')}</select></div>${d.loan?`<div><label for="f_lc">Quota capitale (€, facoltativa)</label><input id="f_lc" inputmode="decimal" value="${esc(d.loan.cap!=null?fi(d.loan.cap):'')}" placeholder="calcolata"></div>`:'<div></div>'}</div>${d.loan?`<label class="ck" style="margin-top:6px"><input type="checkbox" id="f_lx" ${d.loan.x?'checked':''}><span>Rimborso anticipato (tutto capitale)</span></label>`:''}`:''}
   ${linkBlock(d)}
@@ -2026,6 +2062,7 @@ addEventListener('popstate',()=>{if(backPend){backPend=false;if(pushAfter){pushA
   if(!$('#sheet').hidden)closeSheet(true)});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.closest('#form'))return;const ds=b.dataset;
   if(ds.newTx!=null)return newTx('tx');if(ds.newRec!=null)return newTx('rec');
+  if(b.id==='rs_open'){st.rsug=ruleSuggest().map(x=>({...x,on:x.pur>=0.9}));return render()}if(b.id==='rs_x'){st.rsug=null;return render()}if(b.id==='rs_all'){const any=st.rsug.some(x=>!x.on);st.rsug.forEach(x=>x.on=any);return render()}if(b.id==='rs_go')return rsCreate();
   if(ds.rtest)return rulTest(ds.rtest);if(ds.rapply)return rulApply(ds.rapply);if(ds.rup)return rulUp(ds.rup);if(ds.editRul)return openRul(ds.editRul);
   if(ds.rtab){st.rtab=ds.rtab;if(location.hash!=='#ricorrenti')location.hash='#ricorrenti';return render()}if(ds.editBil)return openBill(ds.editBil);if(ds.newBil!=null)return openBill(null);
   if(ds.tgren){const n=prompt('Nuovo nome per #'+ds.tgren,ds.tgren);if(n&&n.trim()&&n.trim()!==ds.tgren)return tagBulk(ds.tgren,n.trim().replace(/^#/,''));return}if(ds.tgdel){if(confirm('Togliere #'+ds.tgdel+' da tutti i movimenti?'))return tagBulk(ds.tgdel,'');return}
@@ -2077,7 +2114,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 $('#view').addEventListener('toggle',e=>{const g=e.target.dataset&&e.target.dataset.g;if(g)st.exp[g]=e.target.open},true);
 $('#view').addEventListener('input',e=>{const id=e.target.id||'';if(id==='u_em'){st.uem=e.target.value;return}if(id==='bt_val'||id==='bt_dp'||id==='bt_w'){BT()[id.slice(3)]=e.target.value;return}if(id==='qsrc'){st.q.src=e.target.value;return}if(st.q&&/^b_(sub|n1|n2)$/.test(id)){st.q.bulk[id.slice(2)]=e.target.value;return}if(e.target.id==='fq'){st.f.q=e.target.value;render()}});
 $('#view').addEventListener('change',async e=>{if(acChange(e))return;{const t=e.target,T=st.bt;
-  if(t.id==='rp_acc'){if(t.value){SET.repAcc='one';SET.repOne=t.value}else SET.repAcc='all';setSave();return render()}if(repChange(t))return;if(await usersChange(t))return;if(/^xa_/.test(t.id)){(st.xsel=st.xsel||{})[t.id.slice(3)]=t.checked;return render()}
+  if(t.dataset.rsi!=null){st.rsug[+t.dataset.rsi].on=t.checked;return render()}if(t.id==='rs_ap'){st.rsAp=t.checked;return}if(t.id==='rp_acc'){if(t.value){SET.repAcc='one';SET.repOne=t.value}else SET.repAcc='all';setSave();return render()}if(repChange(t))return;if(await usersChange(t))return;if(/^xa_/.test(t.id)){(st.xsel=st.xsel||{})[t.id.slice(3)]=t.checked;return render()}
   if(t.classList.contains('bt_s')){BT().sel[t.dataset.id]=t.checked;return render()}
   if(t.id==='bt_all'){const T2=BT(),r=range(st.per,st.a),SA=sumAccs();for(const[id,b]of Object.entries(S.bud))if((T2.kind==='all'||bKind(b)===T2.kind)&&(T2.flt==='all'||budEval(b,r,SA)))T2.sel[id]=t.checked;return render()}
   if(t.id==='bt_op'||t.id==='bt_dup'){BT()[t.id.slice(3)]=t.value;return}
@@ -2089,6 +2126,8 @@ $('#form').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(b.id==='lk_add'){readTx();d.lq='';$('#form').innerHTML=txForm();const q=$('#lk_q');if(q)q.focus();return}if(b.id==='lk_x'){readTx();d.lq=null;$('#form').innerHTML=txForm();return}
   if(b.dataset.lkdel!=null){readTx();d.links=(d.links||[]).filter((_,i)=>i!==+b.dataset.lkdel);$('#form').innerHTML=txForm();return}
   if(b.id==='f_mkrule')return rulFromTx();
+  if(b.id==='rsg_no'){readTx();const s=d.rsg;SET.rno=[...new Set([...(SET.rno||[]),s.type+'|'+s.key])].slice(-200);setSave();d.rsg=null;$('#form').innerHTML=txForm();return}
+  if(b.id==='rsg_ok'){readTx();const s=d.rsg,ord=Math.max(0,...Object.values(S.rul||{}).map(r=>r.ord||0))+1;if(await put('rul',nid(),{...rsRule(s),ord})){d.rsg=null;for(const a of s.acts){if(a.a==='cat'){d.cat=a.v;d.sub=a.v2||''}else d[a.a]=a.v}d.ruleHit=rsRule(s).name;$('#form').innerHTML=txForm();updSum();toast('Regola creata: la trovi in Impostazioni › Setup › Regole.')}return}
   if(d&&d.k==='acc'){if(b.id==='ln_find'){d.lnc=lnCands(d.id).map(x=>({...x,on:x.pre}));$('#form').innerHTML=itemForm();return}if(b.id==='ln_all'){const any=d.lnc.some(x=>!x.on);d.lnc.forEach(x=>x.on=any);$('#form').innerHTML=itemForm();return}if(b.id==='ln_go')return lnLink(d.id);
     if(b.id==='ln_extra'){const aid=d.id,a=S.acc[aid];closeSheet();setTimeout(()=>{draft={mode:'tx',type:'out',amount:'',date:today(),acc:(accs()[0]||[''])[0],cat:'',sub:'',who:'',met:'',note:'Rimborso anticipato '+a.name,loan:{id:aid,x:true}};openSheet(txForm())},80);return}}
   if(d&&d.k==='rul'){if(b.dataset.rany!=null){readRul();d.any=b.dataset.rany==='1';$('#form').innerHTML=rulForm();return}if(b.id==='rc_add'){readRul();d.conds.push({f:'note',op:'has',v:''});$('#form').innerHTML=rulForm();return}if(b.id==='ra_add'){readRul();d.acts.push({a:'tag',v:''});$('#form').innerHTML=rulForm();return}
