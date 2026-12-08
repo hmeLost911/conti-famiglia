@@ -196,6 +196,9 @@ html[data-role=visitor] .fab,html[data-nofab="1"] .fab{display:none}
 .rlist .row{flex-wrap:wrap;row-gap:8px}.rlist .row .g{flex:1 1 160px;min-width:0}.rlist .row .g .t{white-space:normal}.rlist .row>.acts{margin-left:auto!important}
 @media(max-width:600px){.rlist .row>.acts{flex:1 0 100%;justify-content:flex-end}}
 .chkbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;flex-wrap:wrap}
+.chr{display:flex;flex-direction:column;gap:6px;padding:10px 10px;border:1px solid var(--line);border-radius:14px;margin-top:8px;background:var(--card)}.chr.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+.chl{display:flex;gap:10px;align-items:flex-start;margin:0!important;color:var(--ink);font-weight:400;cursor:pointer}.chl input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--acc)}.chl span{font-size:14px}.chr select{min-height:40px;font-size:14px;padding:4px 8px}
+.rsr input:checked+span{background:color-mix(in srgb,var(--acc) 10%,var(--card))!important;color:var(--ink)!important;border-color:var(--acc)!important}.rsr input+span::before{content:'☐ ';font-weight:700}.rsr input:checked+span::before{content:'☑ ';color:var(--acc)}
 .rsr{align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}.rsr span{font-size:13.5px}.rsbox{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
 .nsug{margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}
 .nsi{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;width:100%;padding:9px 12px;cursor:pointer;border-top:1px solid var(--line)}.nsi:first-child{border-top:0}.nsi:hover,.nsi:focus-visible{background:var(--soft)}.nsi .nt{font-weight:600;color:var(--ink)}.nsi mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px;padding:0 1px}
@@ -906,34 +909,39 @@ function bestNote(vs){/* vs: Map testo pulito → conteggio; preferisce il più 
 function dataCheck(){const E=Object.entries(S.tx),out=[],ex=ids=>ids.slice(0,3).map(id=>S.tx[id]).filter(Boolean).map(t=>fmtY(t.date)+' '+eur(t.amount)).join(' · ');
   /* 1. stessa nota con maiuscole, spazi o accenti diversi */
   const G=new Map();for(const[id,t]of E){if(!t.note)continue;const k=nKey(t.note);if(!k)continue;let g=G.get(k);if(!g)G.set(k,g={ids:[],vs:new Map()});g.ids.push(id);const c=nClean(t.note);g.vs.set(c,(g.vs.get(c)||0)+1)}
-  const disp=new Map();for(const[k,g]of G){const tgt=bestNote(g.vs);disp.set(k,tgt);const ch=g.ids.filter(id=>S.tx[id].note!==tgt);if(!ch.length)continue;
-    const vars=[...g.vs.keys()].filter(v=>v!==tgt);out.push({g:'case',on:true,n:ch.length,t:`“${tgt}”`,d:vars.length?`al posto di ${vars.slice(0,4).map(v=>'“'+v+'”').join(', ')}${vars.length>4?'…':''}`:'spazi in più tolti',ch:ch.map(id=>[id,{note:tgt}])})}
+  const disp=new Map();for(const[k,g]of G){const tgt=bestNote(g.vs);disp.set(k,tgt);if(!g.ids.some(id=>S.tx[id].note!==tgt))continue;
+    const vs=[...g.vs].sort((a,b)=>b[1]-a[1]);out.push({g:'case',on:true,f:'note',ids:g.ids,opts:vs.map(([v,n])=>[v,`“${v}” (${n})`]),sel:tgt,t:'Forma corretta',d:vs.length>1?`${vs.length} modi di scriverla`:'spazi in più'})}
   /* 2. probabili errori di battitura: nota rara molto simile a una frequente */
-  const K=[...G].map(([k,g])=>[k,g.ids.length]),tg=K.filter(x=>x[1]>=3),byL=new Map();for(const x of tg){const f=x[0][0];(byL.get(f)||byL.set(f,[]).get(f)).push(x)}
+  const K=[...G].map(([k,g])=>[k,g.ids.length]),byL=new Map();for(const x of K.filter(x=>x[1]>=3)){const f=x[0][0];(byL.get(f)||byL.set(f,[]).get(f)).push(x)}
   for(const[k,n]of K){if(k.length<5||n>2)continue;let best=null;for(const[t2,n2]of byL.get(k[0])||[]){if(t2===k||n2<n*3)continue;if(k.replace(/\d/g,'')===t2.replace(/\d/g,''))continue;
       const mx=k.length>=9?2:1,dd=lev(k,t2,mx);if(dd<=mx&&(!best||n2>best[1]||(n2===best[1]&&dd<best[2])))best=[t2,n2,dd]}
-    if(!best)continue;const tgt=disp.get(best[0]),ids=G.get(k).ids;out.push({g:'typo',on:best[2]===1&&best[1]>=5,n:ids.length,t:`“${disp.get(k)}” → “${tgt}”`,d:`“${tgt}” compare ${best[1]} volte · ${ex(ids)}`,ch:ids.map(id=>[id,{note:tgt}])});G.get(k).alias=best[0]}
-  /* 3. per ogni nota (dopo le correzioni sopra), valore più probabile di categoria, sottocategoria, persona e metodo */
+    if(!best)continue;const a=disp.get(best[0]),b=disp.get(k),ids=[...G.get(best[0]).ids,...G.get(k).ids];
+    out.push({g:'typo',on:best[2]===1&&best[1]>=5,f:'note',ids,opts:[[a,`“${a}” (${best[1]})`],[b,`“${b}” (${n})`]],sel:a,t:'Forma corretta',d:ex(G.get(k).ids)});G.get(k).alias=best[0]}
+  /* 3. per ogni nota, valore più probabile di categoria, sottocategoria, persona e metodo */
   const F=new Map();for(const[id,t]of E){if(!t.note||t.type==='tr'||(Array.isArray(t.parts)&&t.parts.length>1))continue;let k=nKey(t.note);const g0=G.get(k);if(g0&&g0.alias)k=g0.alias;const key=t.type+'|'+k;(F.get(key)||F.set(key,[]).get(key)).push(id)}
-  const lab={cat:'categoria',sub:'sottocategoria',who:'persona',met:'metodo'},vn=(f,v)=>f==='cat'?nm('cat',v,'?'):f==='who'?nm('per',v,'?'):f==='met'?nm('met',v,'?'):v;
+  const vn=(f,v)=>f==='cat'?nm('cat',v,'?'):f==='who'?nm('per',v,'?'):f==='met'?nm('met',v,'?'):v;
   for(const[key,ids]of F){if(ids.length<3)continue;const[type,k]=key.split('|'),T=ids.map(id=>[id,S.tx[id]]),name=disp.get(k)||k;
-    const dom=(f,L)=>{const c={};for(const[,t]of L){const v=t[f];if(v)c[v]=(c[v]||0)+1}const e=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return e?[e[0],e[1]/L.length,e[1]]:[null,0,0]};
+    const cnt=(f,L)=>{const c={};for(const[,t]of L){const v=t[f];if(v)c[v]=(c[v]||0)+1}return Object.entries(c).sort((a,b)=>b[1]-a[1])};
     const ok=(f,v)=>f==='cat'?S.cat[v]&&S.cat[v].kind===type:f==='who'?!!S.per[v]:f==='met'?!!S.met[v]:true;
-    const[cat,pc]=dom('cat',T);let subDom=null;if(cat){const inCat=T.filter(([,t])=>t.cat===cat),[sb,ps]=dom('sub',inCat);if(sb&&ps>=0.8)subDom=sb}
-    for(const f of['cat','sub','who','met']){let v,p,L=T;if(f==='sub'){if(!subDom)continue;v=subDom;p=1;L=T.filter(([,t])=>t.cat===cat)}else[v,p]=dom(f,T);if(!v||p<0.8||!ok(f,v))continue;
-      const emp=L.filter(([,t])=>!t[f]),dev=L.filter(([,t])=>t[f]&&t[f]!==v&&(f!=='cat'||true));
-      const patch=f==='cat'?{cat:v,sub:subDom||''}:{[f]:v};
-      if(emp.length)out.push({g:'empty',on:p>=0.9,n:emp.length,t:`${name}: ${lab[f]} → ${vn(f,v)}${f==='cat'&&subDom?' › '+subDom:''}`,d:`${lab[f]} vuota in ${emp.length} su ${L.length} · ${Math.round(p*100)}% usa questo valore · ${ex(emp.map(x=>x[0]))}`,ch:emp.map(([id])=>[id,patch])});
-      if(dev.length&&dev.length<=L.length*0.2)out.push({g:'dev',on:false,n:dev.length,t:`${name}: ${lab[f]} → ${vn(f,v)}${f==='cat'&&subDom?' › '+subDom:''}`,d:`${dev.length} su ${L.length} hanno ${[...new Set(dev.map(([,t])=>vn(f,t[f])))].slice(0,3).join(', ')} · ${ex(dev.map(x=>x[0]))}`,ch:dev.map(([id])=>[id,patch])})}}
-  const ord={case:0,typo:1,empty:2,dev:3};return out.sort((a,b)=>ord[a.g]-ord[b.g]||b.n-a.n).slice(0,150)}
+    const subOf={};for(const[c]of cnt('cat',T)){const sc=cnt('sub',T.filter(([,t])=>t.cat===c));const n=T.filter(([,t])=>t.cat===c).length;subOf[c]=sc[0]&&sc[0][1]/n>=0.8?sc[0][0]:''}
+    for(const f of['cat','sub','who','met']){const L=f==='sub'?T.filter(([,t])=>t.cat===(cnt('cat',T)[0]||[])[0]):T;const C=cnt(f,L).filter(([v])=>ok(f,v));if(!C.length)continue;const[v,n1]=C[0],p=n1/L.length;if(p<0.8)continue;
+      const emp=L.filter(([,t])=>!t[f]).map(x=>x[0]),dev=L.filter(([,t])=>t[f]&&t[f]!==v).map(x=>x[0]);
+      const opts=C.map(([x,n])=>[x,`${vn(f,x)}${f==='cat'&&subOf[x]?' › '+subOf[x]:''} (${n})`]);
+      if(emp.length)out.push({g:'empty',on:p>=0.9,f,ids:emp,opts,sel:v,subOf,t:`${name}: ${CHL[f]}`,d:`vuota in ${emp.length} su ${L.length} · ${ex(emp)}`});
+      if(dev.length&&dev.length<=L.length*0.2)out.push({g:'dev',on:false,f,ids:dev,opts,sel:v,subOf,t:`${name}: ${CHL[f]}`,d:`${dev.length} su ${L.length} diversi (${[...new Set(dev.map(id=>vn(f,S.tx[id][f])))].slice(0,3).join(', ')}) · ${ex(dev)}`})}}
+  const ord={case:0,typo:1,empty:2,dev:3};return out.sort((a,b)=>ord[a.g]-ord[b.g]||b.ids.length-a.ids.length).slice(0,150)}
+const CHL={cat:'categoria',sub:'sottocategoria',who:'persona',met:'metodo',note:'nota'};
+/* modifiche di una proposta, con il valore scelto nel menu */
+function chCh(x){const v=x.sel;return x.ids.filter(id=>S.tx[id]&&(x.f==='cat'?(S.tx[id].cat!==v||(S.tx[id].sub||'')!==((x.subOf||{})[v]||'')):S.tx[id][x.f]!==v)).map(id=>[id,x.f==='cat'?{cat:v,sub:(x.subOf||{})[v]||''}:{[x.f]:v}])}
 const CHG={case:['Note scritte in modi diversi','Maiuscole, spazi o accenti diversi: diventano tutte uguali alla forma più usata.'],typo:['Possibili errori di battitura','Note rare molto simili a una nota frequente. Controlla prima di spuntare.'],empty:['Campi vuoti','Movimenti con la stessa nota hanno quasi sempre questo valore.'],dev:['Valori diversi dal solito','Pochi movimenti hanno un valore diverso da tutti gli altri con la stessa nota. Possono essere giusti: non sono spuntati.']};
 function chkTab(){const C=st.chk;const intro=`<div class="p w"><h3>Correzioni</h3><p class="mut sm" style="margin:0">Analizza i movimenti e propone correzioni: note uguali scritte in modi diversi, probabili errori di battitura, e il valore più probabile di categoria, sottocategoria, persona e metodo per movimenti con la stessa nota. Niente cambia finché non confermi; dopo puoi annullare.</p>${C?'':'<p style="margin:12px 0 0"><button class="btn pri" id="chk_go">Analizza i movimenti</button></p>'}</div>`;
-  if(!C)return `<div class="grid">${intro}</div>`;const sel=C.filter(x=>x.on),nT=new Set(sel.flatMap(x=>x.ch.map(c=>c[0]))).size;
+  if(!C)return `<div class="grid">${intro}</div>`;const sel=C.filter(x=>x.on),nT=new Set(sel.flatMap(x=>chCh(x).map(c=>c[0]))).size;
   return `<div class="grid">${intro}${C.length?Object.keys(CHG).filter(g=>C.some(x=>x.g===g)).map(g=>`<div class="p w"><h3 style="margin-bottom:2px">${CHG[g][0]} <small class="mut">(${C.filter(x=>x.g===g).length})</small></h3><p class="mut sm" style="margin:0 0 6px">${CHG[g][1]}</p>
-     ${C.map((x,i)=>x.g!==g?'':`<label class="ck lnr rsr"><input type="checkbox" data-chi="${i}" ${x.on?'checked':''}><span><b>${esc(x.t)}</b> <small class="mut">· ${x.n} moviment${x.n===1?'o':'i'}</small><br><small class="mut">${esc(x.d)}</small></span></label>`).join('')}</div>`).join('')
+     ${C.map((x,i)=>{if(x.g!==g)return'';const n=chCh(x).length;return `<div class="chr${x.on?' on':''}"><label class="chl"><input type="checkbox" data-chi="${i}" ${x.on?'checked':''}><span><b>${esc(x.t)}</b> <small class="mut">· ${n} moviment${n===1?'o':'i'} da cambiare</small><br><small class="mut">${esc(x.d)}</small></span></label>
+       <select data-chs="${i}" aria-label="Valore da usare">${opts(x.opts,x.sel)}</select></div>`}).join('')}</div>`).join('')
     +`<div class="p w chkbar"><button class="btn pri" id="chk_ok" ${nT?'':'disabled'}>Correggi ${nT} moviment${nT===1?'o':'i'}</button> <button class="btn" id="chk_all">Tutte / nessuna</button> <button class="btn" id="chk_x">Chiudi</button></div>`
     :'<div class="p w"><div class="empty">Nessuna correzione da proporre. 👍</div></div>'}</div>`}
-async function chkApply(){const sel=(st.chk||[]).filter(x=>x.on);const P=new Map();for(const x of sel)for(const[id,p]of x.ch)P.set(id,{...(P.get(id)||{}),...p});
+async function chkApply(){const sel=(st.chk||[]).filter(x=>x.on);const P=new Map();for(const x of sel)for(const[id,p]of chCh(x))P.set(id,{...(P.get(id)||{}),...p});
   const undo=[];let n=0;for(const[id,p]of P){const t=S.tx[id];if(!t)continue;const nu={...t,...p};if(JSON.stringify(nu)===JSON.stringify(t))continue;undo.push([id,t]);if(!(await wput('tx',id,nu)))return;n++}
   await flush();if(!db)saveLocal();st.chk=null;render();toast(`Corretti ${n} movimenti.`,async()=>{for(const[id,o]of undo)await wput('tx',id,o);await flush();if(!db)saveLocal();render();toast('Correzioni annullate.')})}
 
@@ -2008,7 +2016,7 @@ async function driveSave(name,mime,data){if(!user){toast('Accedi con Google per 
 
 const VIEWS={query:vQuery,budget:vBud,riepilogo:vHome,movimenti:vTx,veicoli:vVeh,report:vReport,ricorrenti:vRec,elenchi:vLists};
 const cur=()=>{const h=location.hash.slice(1);return VIEWS[h]&&viewOK(h)?h:(h==='conti'||h==='categorie')?'elenchi':'riepilogo'};
-function render(){document.documentElement.dataset.role=ROLE||'';setTimeout(()=>{const h=[...document.querySelectorAll('#view .ph')].find(p=>p.querySelector('h2'));document.documentElement.dataset.nofab=h&&h.querySelector('.btn.pri,[data-new],[data-new-rec],[data-new-bil]')?'1':''},0);$('#nav1').innerHTML=navHtml(1);$('#nav2').innerHTML=navHtml(0);
+function render(){document.documentElement.dataset.role=ROLE||'';setTimeout(()=>{const h=[...document.querySelectorAll('#view .ph')].find(p=>p.querySelector('h2'));document.documentElement.dataset.nofab=(h&&h.querySelector('.btn.pri,[data-new],[data-new-rec],[data-new-bil]'))||document.querySelector('#view .chkbar')?'1':''},0);$('#nav1').innerHTML=navHtml(1);$('#nav2').innerHTML=navHtml(0);
   const fe=document.activeElement,fid=fe&&fe.id&&$('#view').contains(fe)?fe.id:'';let pos=null;try{pos=fid&&fe.selectionStart}catch(x){}
   document.body.dataset.auth=st.auth||'';const W=$('#who');if(W)W.innerHTML=user?`<span>${esc(user.email)}</span><button class="btn" id="logout">Esci</button>`:'';$('#view').innerHTML=st.auth==='login'?vLogin():st.auth==='denied'?vDenied():VIEWS[cur()]();hookChart();document.querySelectorAll('.seg [aria-pressed=true]').forEach(b=>{const p=b.parentElement;if(b.offsetLeft+b.offsetWidth>p.clientWidth+p.scrollLeft||b.offsetLeft<p.scrollLeft)p.scrollLeft=b.offsetLeft-8});if(fid){const e=document.getElementById(fid);if(e&&e!==document.activeElement){e.focus({preventScroll:true});if(pos!=null)try{e.setSelectionRange(pos,pos)}catch(x){}}}lastV=cur()}
 
@@ -2159,7 +2167,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 $('#view').addEventListener('toggle',e=>{const g=e.target.dataset&&e.target.dataset.g;if(g)st.exp[g]=e.target.open},true);
 $('#view').addEventListener('input',e=>{const id=e.target.id||'';if(id==='u_em'){st.uem=e.target.value;return}if(id==='bt_val'||id==='bt_dp'||id==='bt_w'){BT()[id.slice(3)]=e.target.value;return}if(id==='qsrc'){st.q.src=e.target.value;return}if(st.q&&/^b_(sub|n1|n2)$/.test(id)){st.q.bulk[id.slice(2)]=e.target.value;return}if(e.target.id==='fq'){st.f.q=e.target.value;render()}});
 $('#view').addEventListener('change',async e=>{if(acChange(e))return;{const t=e.target,T=st.bt;
-  if(t.dataset.chi!=null){st.chk[+t.dataset.chi].on=t.checked;return render()}if(t.dataset.rsi!=null){st.rsug[+t.dataset.rsi].on=t.checked;return render()}if(t.id==='rs_ap'){st.rsAp=t.checked;return}if(t.id==='rp_acc'){if(t.value){SET.repAcc='one';SET.repOne=t.value}else SET.repAcc='all';setSave();return render()}if(repChange(t))return;if(await usersChange(t))return;if(/^xa_/.test(t.id)){(st.xsel=st.xsel||{})[t.id.slice(3)]=t.checked;return render()}
+  if(t.dataset.chi!=null){st.chk[+t.dataset.chi].on=t.checked;return render()}if(t.dataset.chs!=null){const x=st.chk[+t.dataset.chs];x.sel=t.value;x.on=true;return render()}if(t.dataset.rsi!=null){st.rsug[+t.dataset.rsi].on=t.checked;return render()}if(t.id==='rs_ap'){st.rsAp=t.checked;return}if(t.id==='rp_acc'){if(t.value){SET.repAcc='one';SET.repOne=t.value}else SET.repAcc='all';setSave();return render()}if(repChange(t))return;if(await usersChange(t))return;if(/^xa_/.test(t.id)){(st.xsel=st.xsel||{})[t.id.slice(3)]=t.checked;return render()}
   if(t.classList.contains('bt_s')){BT().sel[t.dataset.id]=t.checked;return render()}
   if(t.id==='bt_all'){const T2=BT(),r=range(st.per,st.a),SA=sumAccs();for(const[id,b]of Object.entries(S.bud))if((T2.kind==='all'||bKind(b)===T2.kind)&&(T2.flt==='all'||budEval(b,r,SA)))T2.sel[id]=t.checked;return render()}
   if(t.id==='bt_op'||t.id==='bt_dup'){BT()[t.id.slice(3)]=t.value;return}
