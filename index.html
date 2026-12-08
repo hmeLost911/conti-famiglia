@@ -192,6 +192,8 @@ nav.bot a.nb{display:none}
 .lgd{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:13px}.lgd span{display:inline-flex;align-items:center;gap:6px}.lgd i{display:inline-block;width:14px;height:10px;border-radius:3px}
 .dns{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:center}.dn{margin:0;text-align:center}.dn figcaption{font-size:12px;color:var(--mut);margin-top:2px;max-width:200px}
 html[data-role=visitor] .fab{display:none}
+.nsug{margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}
+.nsi{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;width:100%;padding:9px 12px;cursor:pointer;border-top:1px solid var(--line)}.nsi:first-child{border-top:0}.nsi:hover,.nsi:focus-visible{background:var(--soft)}.nsi .nt{font-weight:600;color:var(--ink)}.nsi mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .bhd{display:flex;align-items:center;gap:8px}.bhd .bsum{flex:1;min-width:0}.blnk{all:unset;cursor:pointer;color:var(--acc);font-weight:700;font-size:13px;padding:6px 4px;white-space:nowrap}.blnk:focus-visible{outline:3px solid var(--acc);border-radius:6px}
 .bft{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
 .bt th{text-align:left}.bt td{vertical-align:middle;padding:6px 8px}.bt td small{display:block;font-size:11.5px;margin-top:2px}.bt select{min-height:38px;padding:4px 8px;font-size:14px;width:auto;max-width:190px;border-radius:9px}.bti{min-height:38px!important;padding:4px 8px!important;font-size:14px!important;width:6.8em!important;text-align:right;border-radius:9px!important}.bt input[type=checkbox]{width:20px;height:20px;min-height:0}.bt tr.sel td{background:color-mix(in srgb,var(--acc) 9%,transparent)}.bt .blnk{font-weight:600;white-space:normal;text-align:left;max-width:200px}
@@ -267,7 +269,8 @@ const deny=()=>{toast('Questo account non può modificare i dati.');return false
 function fail(e){const c=(e&&e.code)||'';if(c==='permission-denied'&&ROLE==='collab'){toast('Questa operazione è riservata al proprietario.');return false}if(c==='permission-denied'){readOnly=true;toast('Accesso negato: questo account non è autorizzato.');return false}
   toast(c==='resource-exhausted'?'Limite giornaliero del piano gratuito raggiunto: riprova domani.':'Salvataggio non riuscito, riprova.');return false}
 let arcOf={},arcDirty={};
-function rebuildTx(){const u={...S.ltx};arcOf={};for(const[cid,a]of Object.entries(S.arc||{}))for(const[id,t]of Object.entries((a&&a.tx)||{})){u[id]=t;arcOf[id]=cid}S.tx=u;applyScope()}
+let NIDX=null;
+function rebuildTx(){NIDX=null;const u={...S.ltx};arcOf={};for(const[cid,a]of Object.entries(S.arc||{}))for(const[id,t]of Object.entries((a&&a.tx)||{})){u[id]=t;arcOf[id]=cid}S.tx=u;applyScope()}
 function setLocal(k,id,o){const T=k==='tx'?S.ltx:S[k];if(o===undefined)delete T[id];else T[id]=o;if(k==='tx'||k==='arc')rebuildTx()}
 function arcEdit(id,o){const cid=arcOf[id],a=S.arc[cid],tx={...a.tx};if(o===undefined)delete tx[id];else tx[id]=o;S.arc[cid]={...a,tx};rebuildTx();return cid}
 async function put(k,id,o){if(readOnly)return deny();o=JSON.parse(JSON.stringify(o));
@@ -698,19 +701,43 @@ let rq=0;function scheduleRender(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;ren
 const firstDate=()=>Object.values(S.tx).reduce((m,t)=>t.date&&(!m||t.date<m)?t.date:m,'');
 
 /* ---------- saldi per periodo ---------- */
-function saldiCard(r,SA){
-  const rows=accs().filter(([id])=>!SA||SA.has(id)).map(([id,a])=>{const s0=r?balance(id,prevDay(r[0])):(+a.open||0);let i=0,o=0,tr=0;
+function saldiCard(r,SA){const gi=(SET.giaPer||[]).includes(r?st.per:'all');
+  const rows=accs().filter(([id])=>!SA||SA.has(id)).map(([id,a])=>{const s0=gi?(r?balance(id,prevDay(r[0])):(+a.open||0)):0;let i=0,o=0,tr=0;
     for(const t of Object.values(S.tx))if(inR(t,r)){const v=+t.amount||0;if(t.type==='in'&&t.acc===id)i+=v;else if(t.type==='out'&&t.acc===id)o+=v;else if(t.type==='tr'){if(t.acc===id)tr-=v;if(t.to===id)tr+=v}}
-    return{a,s0,i,o,tr,e:Math.round((s0+i-o+tr)*100)/100}});
-  const T=rows.reduce((x,y)=>({s0:x.s0+y.s0,i:x.i+y.i,o:x.o+y.o,tr:x.tr+y.tr,e:x.e+y.e}),{s0:0,i:0,o:0,tr:0,e:0});
+    return{a,s0,i,o,tr,n:Math.round((i-o)*100)/100,e:Math.round((s0+i-o+tr)*100)/100}}).filter(x=>gi||x.i||x.o);
+  const T=rows.reduce((x,y)=>({s0:x.s0+y.s0,i:x.i+y.i,o:x.o+y.o,tr:x.tr+y.tr,n:x.n+y.n,e:x.e+y.e}),{s0:0,i:0,o:0,tr:0,n:0,e:0});
   const f=(v,c)=>`<td class="num ${c||''}">${esc(eur(v))}</td>`,dv=v=>f(v,v<0?'out':v>0?'in':'');
-  const line=(n,c,x)=>`<tr><td>${c?`<span class="dot" style="--c:${c};display:inline-block;margin-right:8px"></span>`:''}${esc(n)}</td>${f(x.s0)}${f(x.i,'in')}${f(-x.o,'out')}${f(x.tr)}${f(x.e,x.e<0?'out':'')}${dv(x.e-x.s0)}</tr>`;
-  return `<div class="p w" data-sec="saldi"><div class="ph"><h3>Saldi del periodo</h3><span class="mut sm">${r?esc('dal '+fmtDay(r[0])+' al '+fmtDay(r[1])):'dall’apertura dei conti'}</span></div><div class="scroll"><table class="tb"><thead><tr><th>Conto</th><th>Inizio</th><th>Entrate</th><th>Uscite</th><th>Trasferimenti</th><th>Fine</th><th>Variazione</th></tr></thead><tbody>${rows.map(x=>line(x.a.name,col(x.a.color),x)).join('')}</tbody><tfoot>${line('Totale','',T)}</tfoot></table></div></div>`;
+  const line=(n,c,x)=>`<tr><td>${c?`<span class="dot" style="--c:${c};display:inline-block;margin-right:8px"></span>`:''}${esc(n)}</td>${gi?f(x.s0):''}${f(x.i,'in')}${f(-x.o,'out')}${dv(x.n)}${gi?f(x.tr)+f(x.e,x.e<0?'out':''):''}</tr>`;
+  return `<div class="p w" data-sec="saldi"><div class="ph"><h3>Saldi del periodo</h3><span class="mut sm">${r?esc('dal '+fmtDay(r[0])+' al '+fmtDay(r[1])):'dall’apertura dei conti'}</span></div>
+  ${rows.length?`<div class="scroll"><table class="tb"><thead><tr><th>Conto</th>${gi?'<th>Giacenza iniziale</th>':''}<th>Entrate</th><th>Uscite</th><th>Saldo</th>${gi?'<th>Trasferimenti</th><th>Giacenza finale</th>':''}</tr></thead><tbody>${rows.map(x=>line(x.a.name,col(x.a.color),x)).join('')}</tbody><tfoot>${line('Totale','',T)}</tfoot></table></div>`:'<div class="empty">Nessuna entrata o uscita in questo periodo.</div>'}
+  <p class="mut sm" style="margin:6px 0 0">Saldo = entrate − uscite del periodo${gi?'; giacenza finale = iniziale + saldo + trasferimenti':''}. ${ROLE!=='visitor'?`<button class="blnk" data-golt="set">${gi?'Nascondi':'Mostra'} le giacenze ›</button>`:''}</p></div>`;
 }
 
 /* ---------- budget ---------- */
 const PM={d:12/365.25,w:12/52.18,m:1,q:3,y:12};const BPER={w:'a settimana',m:'al mese',q:'a trimestre',y:'all’anno'};
 const budName=b=>b.cat?nm('cat',b.cat,'Categoria eliminata'):b.kind==='in'?'Totale entrate':'Totale uscite';
+/* ---------- suggerimenti per le note ---------- */
+const fold=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function noteIdx(){if(NIDX)return NIDX;const m=new Map();
+  for(const t of Object.values(S.tx))for(const L of lines(t)){const nt=(L.note||t.note||'').trim();if(!nt||nt.length>120)continue;const k=t.type+'|'+L.cat+'|'+fold(nt);let e=m.get(k);
+    if(!e)m.set(k,e={note:nt,cat:L.cat,type:t.type,n:0,last:'',f:fold(nt)});e.n++;if(t.date>=e.last){e.last=t.date;e.note=nt;e.amt=L.amount}}
+  return NIDX=[...m.values()]}
+function noteSug(q,cat,type){const f=fold(q).trim();if(f.length<2)return[];const wre=new RegExp('(^|[^a-z0-9])'+f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  const sc=e=>(e.cat===cat&&e.type===type?1e6:e.type===type?0:-1e6)+(e.f.startsWith(f)?3e5:wre.test(e.f)?2e5:0)+e.n*100+(e.last?+e.last.replace(/-/g,'')/1e6:0);
+  const seen=new Set(),out=[];for(const e of noteIdx().filter(e=>e.f.includes(f)&&e.f!==f).sort((a,b)=>sc(b)-sc(a))){const k=e.f;if(seen.has(k))continue;seen.add(k);out.push(e);if(out.length>=6)break}return out}
+function noteCtx(el){const id=el.id;if(id==='f_nt')return{cat:($('#f_ct')||{}).value||'',type:draft&&draft.type||'out',catEl:$('#f_ct')};
+  if(/^p_n_/.test(id)){const c=$('#p_c_'+id.slice(4));return{cat:c?c.value:'',type:draft&&draft.type||'out',catEl:c}}
+  if(id==='v_nt'||id==='vh_nt')return{cat:($('#v_ct')||{}).value||'',type:'out',catEl:$('#v_ct')};return null}
+function showSug(el){const old=document.getElementById('nsug');if(old)old.remove();const c=noteCtx(el);if(!c)return;const L=noteSug(el.value,c.cat,c.type);if(!L.length)return;
+  const f=fold(el.value).trim(),hl=x=>{const i=fold(x).indexOf(f);return i<0?esc(x):esc(x.slice(0,i))+'<mark>'+esc(x.slice(i,i+f.length))+'</mark>'+esc(x.slice(i+f.length))};
+  const box=document.createElement('div');box.id='nsug';box.className='nsug';box.setAttribute('role','listbox');box.setAttribute('aria-label','Note già usate');
+  box.innerHTML=L.map((e,i)=>`<button type="button" role="option" class="nsi" data-nsfor="${esc(el.id)}" data-i="${i}"><span class="nt">${hl(e.note)}</span><span class="mut sm">${e.cat!==c.cat?esc(e.cat?nm('cat',e.cat,'?'):'Senza categoria')+' · ':''}${e.n} volt${e.n===1?'a':'e'} · ${esc(fmtDay(e.last))}${e.amt?' · '+esc(eur(e.amt)):''}</span></button>`).join('');
+  box._L=L;box._c=c;el.insertAdjacentElement('afterend',box)}
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.nsi'))e.preventDefault()});
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('#form'))setTimeout(()=>{const b=document.getElementById('nsug');if(b&&!b.contains(document.activeElement)&&document.activeElement&&document.activeElement.id!==(b.previousElementSibling||{}).id)b.remove()},120)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const b=document.getElementById('nsug');if(b){b.remove();e.stopPropagation()}}},true);
+function pickSug(b){const box=b.closest('.nsug'),e=box._L[+b.dataset.i],el=document.getElementById(b.dataset.nsfor);if(!el||!e)return;el.value=e.note;box.remove();
+  const c=box._c;if(c.catEl&&!c.catEl.value&&e.cat&&[...c.catEl.options].some(o=>o.value===e.cat)){c.catEl.value=e.cat;c.catEl.dispatchEvent(new Event('change',{bubbles:true}))}el.focus()}
 /* ---------- budget per periodi (uscite e entrate previste) ---------- */
 const MES3=MESI.map(m=>m.slice(0,3));
 const bKind=b=>b.kind==='in'?'in':'out';
@@ -1640,14 +1667,17 @@ function sumAccs(){if(SET.accMode==='main'&&S.acc[SET.main])return new Set([SET.
 function sumsA(r,SA){let i=0,o=0;for(const t of Object.values(S.tx))if(inR(t,r)&&(!SA||SA.has(t.acc))){if(t.type==='in')i+=+t.amount||0;else if(t.type==='out')o+=+t.amount||0}return{i,o}}
 function accSwitch(SA){const hasMain=!!S.acc[SET.main],hasSel=(SET.accSel||[]).some(id=>S.acc[id]);if(accs().length<2)return'';const mode=SA?SET.accMode:'all';
   return `<div class="ctl"><div class="seg" role="group" aria-label="Conti nel riepilogo"><button data-accmode="all" aria-pressed="${mode==='all'}">Tutti i conti</button>${hasMain?`<button data-accmode="main" aria-pressed="${mode==='main'}">${esc(S.acc[SET.main].name)}</button>`:''}${hasSel?`<button data-accmode="sel" aria-pressed="${mode==='sel'}">Conti scelti (${(SET.accSel||[]).filter(id=>S.acc[id]).length})</button>`:''}<button data-goset style="color:var(--acc)">${hasMain?'Modifica':'Scegli il conto principale'}</button></div></div>`}
-function setTab(){const A=accs(),mode=SET.accMode||'all';
-  return `<div class="grid"><div class="p w"><h3>Tema</h3><p class="mut sm" style="margin-top:0">Vale per questo dispositivo.</p><div class="themes">${Object.entries(THEMES).map(([k,[n,d,c]])=>`<label class="th"><input type="radio" name="s_theme" value="${k}" ${(SET.theme||'auto')===k?'checked':''}><span class="sw"><i style="background:${c[2]}"></i><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></span><b>${n}</b><small>${d}</small></label>`).join('')}</div></div>
+function setTab(){const A=accs(),mode=SET.accMode||'all',GP=SET.giaPer||[];
+  return `<div class="grid"><div class="p"><h3>Saldi del periodo</h3><p class="mut sm" style="margin-top:0">I saldi mostrano entrate − uscite del periodo. Scegli quando aggiungere la giacenza iniziale e finale di ogni conto (con i trasferimenti).</p>
+   <span class="fl">Mostra le giacenze quando guardi</span><div class="chips2">${[['all','Tutto'],['y','Anno'],['q','Trimestre'],['m','Mese'],['w','Settimana'],['d','Giorno']].map(([k,l])=>`<label class="ck"><input type="checkbox" name="s_gp" value="${k}" ${GP.includes(k)?'checked':''}><span>${l}</span></label>`).join('')}</div>
+   <p class="mut sm" style="margin:8px 0 0">${GP.length?'':'Ora non vengono mai mostrate.'}</p></div><div class="p w"><h3>Tema</h3><p class="mut sm" style="margin-top:0">Vale per questo dispositivo.</p><div class="themes">${Object.entries(THEMES).map(([k,[n,d,c]])=>`<label class="th"><input type="radio" name="s_theme" value="${k}" ${(SET.theme||'auto')===k?'checked':''}><span class="sw"><i style="background:${c[2]}"></i><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></span><b>${n}</b><small>${d}</small></label>`).join('')}</div></div>
   <div class="p"><h3>Conti nel riepilogo</h3><label for="s_main">Conto principale</label><select id="s_main"><option value="">—</option>${opts(A.map(([id,a])=>[id,a.name]),SET.main)}</select>
    <span class="fl">Il riepilogo mostra</span>${[['all','Tutti i conti'],['main','Solo il conto principale'],['sel','I conti che scelgo']].map(([v,l])=>`<label class="chk"><input type="radio" name="s_mode" value="${v}" ${mode===v?'checked':''} ${v==='main'&&!S.acc[SET.main]?'disabled':''}> ${l}</label>`).join('')}
    ${mode==='sel'?`<div class="chips2" style="margin-top:8px">${A.map(([id,a])=>`<label class="ck"><input type="checkbox" id="s_acc_${esc(id)}" ${(SET.accSel||[]).includes(id)?'checked':''}><span>${esc(a.name)}</span></label>`).join('')}</div>`:''}
    <p class="mut sm">Saldo, entrate e uscite, categorie, budget, andamento e scadenze del riepilogo considerano solo questi conti. Puoi cambiare al volo dai pulsanti in cima al riepilogo.</p></div>
   <div class="p"><h3>Sezioni del riepilogo</h3>${SECS.map(([k,l])=>`<label class="chk"><input type="checkbox" id="s_sec_${k}" ${SET.hide&&SET.hide[k]?'':'checked'}> ${l}</label>`).join('')}</div></div>`}
 function setChange(e){const t=e.target,id=t.id||'';
+  if(t.name==='s_gp'){SET.giaPer=[...document.querySelectorAll('input[name=s_gp]')].filter(x=>x.checked).map(x=>x.value);setSave();render();return true}
   if(t.name==='s_theme'){SET.theme=t.value;setSave();render();return true}
   if(id==='s_main'){SET.main=t.value;if(!t.value&&SET.accMode==='main')SET.accMode='all';setSave();render();return true}
   if(t.name==='s_mode'){SET.accMode=t.value;setSave();render();return true}
@@ -1848,7 +1878,7 @@ $('#view').addEventListener('change',async e=>{if(acChange(e))return;{const t=e.
   if(st.q&&/^b_/.test(id)){const k=id.slice(2);st.q.bulk[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='nop'||k==='subclr')render();return}}if(e.target.id==='imfile'){readFile(e.target.files[0]);e.target.value='';return}if(st.imp&&e.target.id.startsWith('mp_')){st.imp.map[e.target.id.slice(3)]=e.target.value;return render()}if(st.imp&&e.target.id==='imdf'){st.imp.df=e.target.value;return render()}if(st.imp&&e.target.id==='imacc'){st.imp.acc=e.target.value;return render()}if(st.imp&&/^imy_\d+$/.test(e.target.id)){const o=st.imp.offY=st.imp.offY||{},y=e.target.id.slice(4);if(e.target.checked)delete o[y];else o[y]=true;return render()}if(st.imp&&/^ima_\d+$/.test(e.target.id)){const o=st.imp.offA=st.imp.offA||{},a=e.target.dataset.acc;if(e.target.checked)delete o[a];else o[a]=true;return render()}if(st.imp&&e.target.id==='imdbc'){st.imp.dbCats=e.target.checked;return render()}if(st.imp&&e.target.id==='imdbr'){st.imp.dbReps=e.target.checked;return render()}if(st.imp&&e.target.id==='imrem'){st.imp.rem=e.target.checked;return render()}if(st.imp&&e.target.id==='imdup'){st.imp.dup=e.target.checked;return render()}if(e.target.id==='fgb'){st.gb=e.target.value;return render()}if(/^dr_/.test(e.target.id)){const s=dGet(),id=e.target.id;if(id==='dr_on')s.on=e.target.checked;if(id==='dr_f')s.freq=e.target.value;if(id==='dr_t')s.fmt=e.target.value;if(id==='dr_k')s.keep=+e.target.value;dSet(s);if(id==='dr_on'&&s.on&&!s.last)return driveBackup();return render()}const m={ftype:'type',facc:'acc',fcat:'cat',fwho:'who',fmet:'met',fveh:'veh'}[e.target.id];if(m){st.f[m]=e.target.value;render()}});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='qsrc'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();st.q.src=e.target.value;qExec();return}if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
-$('#form').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=draft;
+$('#form').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=draft;if(b.classList.contains('nsi'))return pickSug(b);
   if(d&&d.k==='gia'){if(b.id==='g_add'){readGia();d.items.push({tipo:'alt',label:'',accs:[],adj:'',amount:''});$('#form').innerHTML=giaForm();return}if(b.dataset.gdel!=null){readGia();d.items.splice(+b.dataset.gdel,1);$('#form').innerHTML=giaForm();return}}
   if(b.dataset.bkd){readBud();d.kind=b.dataset.bkd;if(d.cat&&S.cat[d.cat]&&S.cat[d.cat].kind!==d.kind)d.cat='';$('#form').innerHTML=budForm();return}
   if(b.id==='b_sug'){$('#b_a').value=fi(+b.dataset.v);return}
@@ -1875,7 +1905,7 @@ $('#form').addEventListener('change',e=>{const id=e.target.id;if(draft&&draft.k=
   if(id==='v_veh'||id==='v_ct'){readVeh();if(id==='v_veh'&&draft.subAuto)draft.sub=kindSub(draft.k,draft.et,S.veh[draft.vid]);return rerenderForm()}
   if(id==='v_et'){readVeh();if(draft.subAuto)draft.sub=kindSub('exp',draft.et);return rerenderForm()}
   if(id==='r_n'){const p=REMP[e.target.value.trim()];if(p){if(p[0]&&!$('#r_mo').value)$('#r_mo').value=p[0];if(p[1]&&!$('#r_km').value)$('#r_km').value=p[1]}}});
-$('#form').addEventListener('input',e=>{const id=e.target.id;if(id==='f_am'||/^p_a_/.test(id))return updSum();
+$('#form').addEventListener('input',e=>{const id=e.target.id;if(noteCtx(e.target))return showSug(e.target);if(id==='f_am'||/^p_a_/.test(id))return updSum();
   if(id==='v_q'||id==='v_ppl'||id==='v_am'){const q=num($('#v_q')&&$('#v_q').value),p=num($('#v_ppl')&&$('#v_ppl').value),a=num($('#v_am').value);if(!$('#v_q'))return;
     if(id!=='v_am'&&q>0&&p>0)$('#v_am').value=(q*p).toFixed(2).replace('.',',');else if(id==='v_am'&&q>0&&a>0)$('#v_ppl').value=(a/q).toFixed(3).replace('.',',');else if(id==='v_q'&&q>0&&a>0&&!(p>0))$('#v_ppl').value=(a/q).toFixed(3).replace('.',',')}});
 $('#form').addEventListener('submit',e=>{e.preventDefault();if(!draft)return;draft.mode==='veh'?saveVehTx():draft.mode==='rem'?saveRem():draft.mode?saveTx():saveItem()});
