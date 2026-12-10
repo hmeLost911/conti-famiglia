@@ -199,6 +199,8 @@ html[data-role=visitor] .fab,html[data-nofab="1"] .fab{display:none}
 .chr{display:flex;flex-direction:column;gap:6px;padding:10px 10px;border:1px solid var(--line);border-radius:14px;margin-top:8px;background:var(--card)}.chr.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--card))}
 .chl{display:flex;gap:10px;align-items:flex-start;margin:0!important;color:var(--ink);font-weight:400;cursor:pointer}.chl input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--acc)}.chl span{font-size:14px}.chr select{min-height:40px;font-size:14px;padding:4px 8px}
 .rsr input:checked+span{background:color-mix(in srgb,var(--acc) 10%,var(--card))!important;color:var(--ink)!important;border-color:var(--acc)!important}.rsr input+span::before{content:'☐ ';font-weight:700}.rsr input:checked+span::before{content:'☑ ';color:var(--acc)}
+.cbx{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}.cbl{display:flex;align-items:center;gap:8px;margin:0!important;flex:1 1 220px;font-size:13px;font-weight:600;color:var(--mut)}.cbl select{flex:1;min-width:0;min-height:44px;font-size:15px;font-weight:600;color:var(--ink);padding:6px 10px}
+.cbx .nav3{flex:1 1 100%}
 .rsr{align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}.rsr span{font-size:13.5px}.rsbox{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
 .nsug{margin-top:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:hidden}
 .nsi{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;width:100%;padding:9px 12px;cursor:pointer;border-top:1px solid var(--line)}.nsi:first-child{border-top:0}.nsi:hover,.nsi:focus-visible{background:var(--soft)}.nsi .nt{font-weight:600;color:var(--ink)}.nsi mark{background:color-mix(in srgb,var(--acc) 22%,transparent);color:inherit;border-radius:3px;padding:0 1px}
@@ -282,7 +284,8 @@ function fail(e){const c=(e&&e.code)||'';if(c==='permission-denied'&&ROLE==='col
   toast(c==='resource-exhausted'?'Limite giornaliero del piano gratuito raggiunto: riprova domani.':'Salvataggio non riuscito, riprova.');return false}
 let arcOf={},arcDirty={};
 let NIDX=null;
-function rebuildTx(){NIDX=null;const u={...S.ltx};arcOf={};for(const[cid,a]of Object.entries(S.arc||{}))for(const[id,t]of Object.entries((a&&a.tx)||{})){u[id]=t;arcOf[id]=cid}S.tx=u;applyScope()}
+let ARCT=new WeakSet();
+function rebuildTx(){NIDX=null;const u={...S.ltx};arcOf={};ARCT=new WeakSet();for(const[cid,a]of Object.entries(S.arc||{}))for(const[id,t]of Object.entries((a&&a.tx)||{})){u[id]=t;arcOf[id]=cid;if(t&&typeof t==='object')ARCT.add(t)}S.tx=u;applyScope()}
 function setLocal(k,id,o){const T=k==='tx'?S.ltx:S[k];if(o===undefined)delete T[id];else T[id]=o;if(k==='tx'||k==='arc')rebuildTx()}
 function arcEdit(id,o){const cid=arcOf[id],a=S.arc[cid],tx={...a.tx};if(o===undefined)delete tx[id];else tx[id]=o;S.arc[cid]={...a,tx};rebuildTx();return cid}
 async function put(k,id,o){if(readOnly)return deny();o=JSON.parse(JSON.stringify(o));
@@ -351,10 +354,11 @@ function range(per,a){const d=pd(a),y=d.getFullYear(),m=d.getMonth();
   return[y+'-01-01',y+'-12-31']}
 function shift(per,a,n){const d=pd(a);if(per==='d')return ymd(addD(d,n));if(per==='w')return ymd(addD(d,7*n));
   if(per==='y')return ymd(new Date(d.getFullYear()+n,0,1));return ymd(new Date(d.getFullYear(),d.getMonth()+(per==='q'?3:1)*n,1))}
-function pLabel(per,a){const d=pd(a);if(per==='all')return'Tutto il periodo';if(per==='d')return fmtLong(a);
+function pLabel(per,a){const d=pd(a);if(per==='all')return hasArc()?(st.arcAll?'Tutto, con gli archivi':'Tutto, senza gli archivi'):'Tutto il periodo';if(per==='d')return fmtLong(a);
   if(per==='w'){const[s,e]=range('w',a);return pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'short'})+' – '+pd(e).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'})}
   if(per==='m')return MESI[d.getMonth()]+' '+d.getFullYear();if(per==='q')return(Math.floor(d.getMonth()/3)+1)+'° trimestre '+d.getFullYear();return String(d.getFullYear())}
-const inR=(t,r)=>t.date&&(!r||(t.date>=r[0]&&t.date<=r[1]));
+const inR=(t,r)=>t.date&&(r?(t.date>=r[0]&&t.date<=r[1]):!(st.per==='all'&&!st.arcAll&&ARCT.has(t)));
+const hasArc=()=>Object.keys(S.arc||{}).length>0,accArc=()=>new Set(Object.values(S.arc||{}).filter(a=>a&&a.kind==='a').map(a=>a.key));
 
 /* ---------- derived ---------- */
 const byName=o=>Object.entries(o).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','it'));
@@ -382,7 +386,8 @@ function filtered(){const f=st.f,q=f.q.trim().toLowerCase(),r=range(st.per,st.a)
 /* ---------- shared bits ---------- */
 const opts=(arr,sel)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');
 function navHtml(side){const v=cur(),keys=Object.keys(NAVL).filter(viewOK);if(viewOK('budget'))keys.splice(1,0,'budget');return keys.map(k=>`<a href="#${k}" ${k==='budget'&&!side?'class="nb" ':''}${k===v||(!side&&k==='riepilogo'&&v==='budget')?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24">${IC[k]}</svg><span>${NAVL[k]||'Budget'}</span></a>`).join('')}
-function periodCtl(){return `<div class="ctl"><div class="seg" role="group" aria-label="Periodo">${Object.entries(PER).map(([k,l])=>`<button data-per="${k}" aria-pressed="${st.per===k}">${l}</button>`).join('')}</div>
+function periodCtl(){const v=st.per==='all'&&st.arcAll&&hasArc()?'allx':st.per,O=[['all',hasArc()?'Tutto (attivi)':'Tutto'],...(hasArc()?[['allx','Tutto con archivio']]:[]),...Object.entries(PER).filter(([k])=>k!=='all')];
+  return `<div class="ctl cbx"><label class="cbl"><span>Periodo</span><select id="per_sel" aria-label="Periodo">${opts(O,v)}</select></label>
   <div class="nav3">${st.per==='all'?'':'<button class="rb" data-shift="-1" aria-label="Periodo precedente">‹</button>'}<span class="lab">${esc(pLabel(st.per,st.a))}</span>${st.per==='all'?'':`<button class="rb" data-shift="1" aria-label="Periodo successivo">›</button><button class="btn" data-today style="min-height:42px">Oggi</button>`}</div></div>`}
 function txRow(id,t,amt,noDate){
   const sp=t.type!=='tr'&&Array.isArray(t.parts)&&t.parts.length>1,a=amt??t.amount,part=sp&&Math.abs(a-t.amount)>0.004;
@@ -1208,7 +1213,7 @@ function vReport(){
   for(const x of[...Object.values(S.tx).filter(x=>x.date>t&&x.date<=lim),...projected(lim)]){const v=+x.amount||0;if(x.type==='tr'){if(SA){if(SA.has(x.acc))ftr-=v;if(SA.has(x.to))ftr+=v}}else if(!okA(x))continue;else if(x.type==='in')fi+=v;else if(x.type==='out')fo+=v}
   return periodCtl()+repAccSwitch(SA)+`<div class="grid">${repPanel()}
   <div class="kp">${kp('Entrate','+'+esc(eur(i)),'in',r?delta(i,P.i,true)+pl:'')}${kp('Uscite','−'+esc(eur(o)),'out',r?delta(o,P.o,false)+pl:'')}${kp('Risparmio',esc(eur(i-o)),i-o<0?'out':'')}${kp('Tasso di risparmio',i?Math.round((i-o)/i*100)+'%':'—',i&&i-o<0?'out':'','quota delle entrate non spesa')}${kp('Spesa media al giorno',esc(eur(elapsed?o/elapsed:0)),'',elapsed+' giorni considerati')}</div>
-  <div class="p w"><div class="ph"><h3>Andamento del saldo ${SA?(SA.size===1?'di '+esc(accName([...SA][0])):'dei conti scelti'):'totale'}</h3><span class="mut sm">${lineData.some(p=>p.fut)?'tratteggio: previsione con i ricorrenti':''}</span></div><div class="fig"><svg id="lineSvg" role="img" aria-label="Andamento del saldo totale nel periodo"></svg></div></div>
+  <div class="p w"><div class="ph"><h3>Andamento del saldo ${esc(accLabel(SET.repAcc||'all',SET.repOne)||'totale')}</h3><span class="mut sm">${lineData.some(p=>p.fut)?'tratteggio: previsione con i ricorrenti':''}</span></div><div class="fig"><svg id="lineSvg" role="img" aria-label="Andamento del saldo totale nel periodo"></svg></div></div>
   ${r?`<div class="p w"><div class="ph"><h3>Uscite per categoria</h3><span class="mut sm">confronto con ${esc(pLabel(st.per,shift(st.per,st.a,-1)))}</span></div>${ck.length?`<div class="scroll"><table class="tb"><thead><tr><th>Categoria</th><th>Questo periodo</th><th>Precedente</th><th>Differenza</th><th></th></tr></thead><tbody>${ck.map(k=>{const a=cc[k]||0,b=cp[k]||0,d=a-b;return `<tr><td><span class="dot" style="--c:${col(S.cat[k]&&S.cat[k].color)};display:inline-block;margin-right:8px"></span>${esc(nm('cat',k,'Senza categoria'))}</td><td class="num">${esc(eur(a))}</td><td class="num mut">${esc(eur(b))}</td><td class="num ${d>0?'out':d<0?'in':''}">${d>0?'+':''}${esc(eur(d))}</td><td class="num sm">${b?delta(a,b,false):a?'<span class="mut">nuova</span>':''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nessuna uscita in questi due periodi.</div>'}</div>`:''}
   <div class="p"><h3 style="margin-bottom:6px">Uscite per giorno della settimana</h3><div class="cols">${wd.map((v,k)=>`<div class="c"><span class="num sm" style="font-size:11px">${v?esc(kfmt(v)):''}</span><div class="pair"><i style="height:${(v/wmx*100).toFixed(1)}%;background:var(--out);width:min(26px,70%)" title="${esc(eur(v))}"></i></div><span>${['lun','mar','mer','gio','ven','sab','dom'][k]}</span></div>`).join('')}</div></div>
   <div class="p"><h3 style="margin-bottom:6px">Previsione a 90 giorni</h3><p class="mut sm" style="margin:0 0 6px">Dai ricorrenti attivi e dai movimenti già registrati con data futura.</p>
@@ -1944,14 +1949,18 @@ function setSave(){try{localStorage.setItem(SETK,JSON.stringify(SET))}catch(e){}
 function applySettings(){const r=document.documentElement;r.dataset.t=SET.theme||'auto';
   const tc={smeraldo:'#053b35',notte:'#0a1513',ardesia:'#17212c',rosa:'#3a1720',grafite:'#1a1a1a'}[SET.theme]||(matchMedia('(prefers-color-scheme: dark)').matches?'#0a1513':'#053b35');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=tc;
   let el=document.getElementById('secstyle');if(!el){el=document.createElement('style');el.id='secstyle';document.head.appendChild(el)}el.textContent=SECS.filter(([k])=>SET.hide&&SET.hide[k]).map(([k])=>`[data-sec="${k}"]{display:none!important}`).join('')}
-function sumAccs(){if(SET.accMode==='main'&&S.acc[SET.main])return new Set([SET.main]);if(SET.accMode==='sel'){const s=(SET.accSel||[]).filter(id=>S.acc[id]);if(s.length)return new Set(s)}return null}
+function accSet(mode,one){if(mode==='sel'){const s=(SET.accSel||[]).filter(id=>S.acc[id]);if(s.length)return new Set(s)}if(mode==='main'&&S.acc[SET.main])return new Set([SET.main]);if(mode==='one'&&S.acc[one])return new Set([one]);
+  const AR=accArc();if(mode==='allx'||!AR.size)return null;return new Set(accs().map(([id])=>id).filter(id=>!AR.has(id)))}
+function sumAccs(){return accSet(SET.accMode||'all',SET.accOne)}
+function accVal(mode,one){return mode==='sel'&&(SET.accSel||[]).some(id=>S.acc[id])?'sel':mode==='main'&&S.acc[SET.main]?'acc:'+SET.main:mode==='one'&&S.acc[one]?'acc:'+one:mode==='allx'&&accArc().size?'allx':'all'}
+function accCombo(id,mode,one,aria){const AR=accArc(),A=accs().filter(([x])=>!AR.has(x)),sel=(SET.accSel||[]).filter(x=>S.acc[x]);if(accs().length<2)return'';
+  const top=[['all',AR.size?'Tutti i conti attivi':'Tutti i conti'],...(AR.size?[['allx',`Tutti i conti con archivio (+${AR.size})`]]:[]),...(sel.length?[['sel',`Conti scelti (${sel.length})`]]:[])];
+  return `<label class="cbl"><span>Conti</span><select id="${id}" aria-label="${aria}">${opts(top,accVal(mode,one))}<optgroup label="Un solo conto">${opts(A.map(([x,a])=>['acc:'+x,a.name+(x===SET.main?' ★':'')]),accVal(mode,one))}</optgroup></select></label>`}
+function accLabel(mode,one){const v=accVal(mode,one);return v==='all'?'':v==='allx'?'':v==='sel'?'dei conti scelti':'di '+accName(v.slice(4))}
 function sumsA(r,SA){let i=0,o=0;for(const t of Object.values(S.tx))if(inR(t,r)&&(!SA||SA.has(t.acc))){if(t.type==='in')i+=+t.amount||0;else if(t.type==='out')o+=+t.amount||0}return{i,o}}
-function repAccs(){const m=SET.repAcc||'all';if(m==='main'&&S.acc[SET.main])return new Set([SET.main]);if(m==='sel'){const x=(SET.accSel||[]).filter(id=>S.acc[id]);if(x.length)return new Set(x)}if(m==='one'&&S.acc[SET.repOne])return new Set([SET.repOne]);return null}
-function repAccSwitch(SA){const A=accs();if(A.length<2)return'';const hasMain=!!S.acc[SET.main],sel=(SET.accSel||[]).filter(id=>S.acc[id]),m=SA?(SET.repAcc||'all'):'all';
-  return `<div class="ctl"><div class="seg" role="group" aria-label="Conti nel report"><button data-raccmode="all" aria-pressed="${m==='all'}">Tutti i conti</button>${hasMain?`<button data-raccmode="main" aria-pressed="${m==='main'}">${esc(S.acc[SET.main].name)}</button>`:''}${sel.length?`<button data-raccmode="sel" aria-pressed="${m==='sel'}">Conti scelti (${sel.length})</button>`:''}</div>
-   <label class="rc racc"><span>Un conto</span><select id="rp_acc" aria-label="Report di un solo conto"><option value="">—</option>${opts(A.map(([id,a])=>[id,a.name]),m==='one'?SET.repOne:'')}</select></label>${ROLE!=='visitor'?'<button class="blnk" data-goset>Conti scelti ›</button>':''}</div>`}
-function accSwitch(SA){const hasMain=!!S.acc[SET.main],hasSel=(SET.accSel||[]).some(id=>S.acc[id]);if(accs().length<2)return'';const mode=SA?SET.accMode:'all';
-  return `<div class="ctl"><div class="seg" role="group" aria-label="Conti nel riepilogo"><button data-accmode="all" aria-pressed="${mode==='all'}">Tutti i conti</button>${hasMain?`<button data-accmode="main" aria-pressed="${mode==='main'}">${esc(S.acc[SET.main].name)}</button>`:''}${hasSel?`<button data-accmode="sel" aria-pressed="${mode==='sel'}">Conti scelti (${(SET.accSel||[]).filter(id=>S.acc[id]).length})</button>`:''}<button data-goset style="color:var(--acc)">${hasMain?'Modifica':'Scegli il conto principale'}</button></div></div>`}
+function repAccs(){return accSet(SET.repAcc||'all',SET.repOne)}
+function repAccSwitch(SA){const c=accCombo('rp_accsel',SET.repAcc||'all',SET.repOne,'Conti nel report');return c?`<div class="ctl cbx">${c}${ROLE!=='visitor'?'<button class="blnk" data-goset>Conti scelti ›</button>':''}</div>`:''}
+function accSwitch(SA){const c=accCombo('acc_sel',SET.accMode||'all',SET.accOne,'Conti nel riepilogo');return c?`<div class="ctl cbx">${c}${ROLE!=='visitor'?`<button class="blnk" data-goset>${S.acc[SET.main]?'Modifica':'Scegli il principale'} ›</button>`:''}</div>`:''}
 function setTab(){const A=accs(),mode=SET.accMode||'all',GP=SET.giaPer||[];
   return `<div class="grid"><div class="p"><h3>Saldi del periodo</h3><p class="mut sm" style="margin-top:0">I saldi mostrano entrate − uscite del periodo. Scegli quando aggiungere la giacenza iniziale e finale di ogni conto (con i trasferimenti).</p>
    <span class="fl">Mostra le giacenze quando guardi</span><div class="chips2">${[['all','Tutto'],['y','Anno'],['q','Trimestre'],['m','Mese'],['w','Settimana'],['d','Giorno']].map(([k,l])=>`<label class="ck"><input type="checkbox" name="s_gp" value="${k}" ${GP.includes(k)?'checked':''}><span>${l}</span></label>`).join('')}</div>
@@ -2167,7 +2176,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 $('#view').addEventListener('toggle',e=>{const g=e.target.dataset&&e.target.dataset.g;if(g)st.exp[g]=e.target.open},true);
 $('#view').addEventListener('input',e=>{const id=e.target.id||'';if(id==='u_em'){st.uem=e.target.value;return}if(id==='bt_val'||id==='bt_dp'||id==='bt_w'){BT()[id.slice(3)]=e.target.value;return}if(id==='qsrc'){st.q.src=e.target.value;return}if(st.q&&/^b_(sub|n1|n2)$/.test(id)){st.q.bulk[id.slice(2)]=e.target.value;return}if(e.target.id==='fq'){st.f.q=e.target.value;render()}});
 $('#view').addEventListener('change',async e=>{if(acChange(e))return;{const t=e.target,T=st.bt;
-  if(t.dataset.chi!=null){st.chk[+t.dataset.chi].on=t.checked;return render()}if(t.dataset.chs!=null){const x=st.chk[+t.dataset.chs];x.sel=t.value;x.on=true;return render()}if(t.dataset.rsi!=null){st.rsug[+t.dataset.rsi].on=t.checked;return render()}if(t.id==='rs_ap'){st.rsAp=t.checked;return}if(t.id==='rp_acc'){if(t.value){SET.repAcc='one';SET.repOne=t.value}else SET.repAcc='all';setSave();return render()}if(repChange(t))return;if(await usersChange(t))return;if(/^xa_/.test(t.id)){(st.xsel=st.xsel||{})[t.id.slice(3)]=t.checked;return render()}
+  if(t.dataset.chi!=null){st.chk[+t.dataset.chi].on=t.checked;return render()}if(t.dataset.chs!=null){const x=st.chk[+t.dataset.chs];x.sel=t.value;x.on=true;return render()}if(t.dataset.rsi!=null){st.rsug[+t.dataset.rsi].on=t.checked;return render()}if(t.id==='rs_ap'){st.rsAp=t.checked;return}const pickAcc=(v,k1,k2)=>{if(v.startsWith('acc:')){SET[k1]='one';SET[k2]=v.slice(4)}else SET[k1]=v;setSave();render()};
+  if(t.id==='rp_accsel')return pickAcc(t.value,'repAcc','repOne');if(t.id==='acc_sel')return pickAcc(t.value,'accMode','accOne');
+  if(t.id==='per_sel'){const v=t.value;st.arcAll=v==='allx';st.per=v==='allx'?'all':v;return render()}if(repChange(t))return;if(await usersChange(t))return;if(/^xa_/.test(t.id)){(st.xsel=st.xsel||{})[t.id.slice(3)]=t.checked;return render()}
   if(t.classList.contains('bt_s')){BT().sel[t.dataset.id]=t.checked;return render()}
   if(t.id==='bt_all'){const T2=BT(),r=range(st.per,st.a),SA=sumAccs();for(const[id,b]of Object.entries(S.bud))if((T2.kind==='all'||bKind(b)===T2.kind)&&(T2.flt==='all'||budEval(b,r,SA)))T2.sel[id]=t.checked;return render()}
   if(t.id==='bt_op'||t.id==='bt_dup'){BT()[t.id.slice(3)]=t.value;return}
