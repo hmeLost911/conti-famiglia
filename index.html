@@ -287,9 +287,11 @@ function fail(e){const c=(e&&e.code)||'';if(c==='permission-denied'&&ROLE==='col
   toast(c==='resource-exhausted'?'Limite giornaliero del piano gratuito raggiunto: riprova domani.':'Salvataggio non riuscito, riprova.');return false}
 let arcOf={},arcDirty={};
 let NIDX=null;
-let ARCT=new WeakSet();
-function rebuildTx(){NIDX=null;const u={...S.ltx};arcOf={};ARCT=new WeakSet();for(const[cid,a]of Object.entries(S.arc||{}))for(const[id,t]of Object.entries((a&&a.tx)||{})){u[id]=t;arcOf[id]=cid;if(t&&typeof t==='object')ARCT.add(t)}S.tx=u;applyScope()}
-function setLocal(k,id,o){const T=k==='tx'?S.ltx:S[k];if(o===undefined)delete T[id];else T[id]=o;if(k==='tx'||k==='arc')rebuildTx()}
+let ARCT=new WeakSet(),MEMO=new Map();
+const memo=(k,f)=>{let v=MEMO.get(k);if(v===undefined){v=f();MEMO.set(k,v)}return v};
+const bumpData=()=>{MEMO=new Map()};
+function rebuildTx(){NIDX=null;bumpData();const u={...S.ltx};arcOf={};ARCT=new WeakSet();for(const[cid,a]of Object.entries(S.arc||{}))for(const[id,t]of Object.entries((a&&a.tx)||{})){u[id]=t;arcOf[id]=cid;if(t&&typeof t==='object')ARCT.add(t)}S.tx=u;applyScope()}
+function setLocal(k,id,o){bumpData();const T=k==='tx'?S.ltx:S[k];if(o===undefined)delete T[id];else T[id]=o;if(k==='tx'||k==='arc')rebuildTx()}
 function arcEdit(id,o){const cid=arcOf[id],a=S.arc[cid],tx={...a.tx};if(o===undefined)delete tx[id];else tx[id]=o;S.arc[cid]={...a,tx};rebuildTx();return cid}
 async function put(k,id,o){if(readOnly)return deny();o=JSON.parse(JSON.stringify(o));
   if(k==='tx'&&arcOf[id]){const cid=arcEdit(id,o);if(!db){saveLocal();render();return true}db.set(COLL.arc,cid,S.arc[cid]).catch(fail);render();return true}
@@ -325,7 +327,7 @@ async function boot(){
     setStatus('Caricamento dei dati…');render();subscribe()})}
 function subscribe(){if(isOwn()&&!legacyRules)unsubs.push(db.listen('users',s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());S.users=o;scheduleRender()},()=>{}));
   const timer=setTimeout(()=>{if(Object.keys(fresh).length<NK)setStatus('Sei offline o la connessione è lenta: vedi i dati salvati sul dispositivo. Le modifiche verranno inviate appena torni online.')},10000);
-  for(const k in COLL)unsubs.push(db.listen(COLL[k],s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());if(k==='tx'){S.ltx=o;rebuildTx()}else if(k==='arc'){S.arc=o;rebuildTx()}else{S[k]=o;if(VIS){if(k==='acc'||k==='rec'||k==='veh')rebuildTx()}}
+  for(const k in COLL)unsubs.push(db.listen(COLL[k],s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());bumpData();if(k==='tx'){S.ltx=o;rebuildTx()}else if(k==='arc'){S.arc=o;rebuildTx()}else{S[k]=o;if(VIS){if(k==='acc'||k==='rec'||k==='veh')rebuildTx()}}
     if(!s.metadata.fromCache&&!fresh[k]){fresh[k]=1;if(Object.keys(fresh).length===NK){clearTimeout(timer);setStatus('');seedDefaults();runRec();setTimeout(driveCheck,1500)}}
     if(k==='rec'&&Object.keys(fresh).length===NK)setTimeout(runRec,30);
     scheduleRender()},e=>{if(e&&e.code==='permission-denied'&&['gia','rul','bil','cfg','lav'].includes(k)){S[k]={};fresh[k]=1;if(Object.keys(fresh).length===NK){clearTimeout(timer);setStatus('');seedDefaults();runRec()}return scheduleRender()}clearTimeout(timer);if(e&&e.code==='permission-denied'){st.auth='denied';render()}else setStatus('Errore di collegamento al database ('+((e&&e.code)||'sconosciuto')+').')}))}
@@ -366,7 +368,7 @@ const hasArc=()=>Object.keys(S.arc||{}).length>0,accArc=()=>new Set(Object.value
 /* ---------- derived ---------- */
 const byName=o=>Object.entries(o).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','it'));
 const accs=()=>byName(S.acc).filter(([,a])=>!LIAB[a.kind]),cats=k=>byName(S.cat).filter(([,c])=>c.kind===k);
-const txs=()=>Object.entries(S.tx).sort((a,b)=>a[1].date<b[1].date?1:a[1].date>b[1].date?-1:(b[1].ts||0)-(a[1].ts||0));
+const txs=()=>memo('txs',()=>Object.entries(S.tx).sort((a,b)=>a[1].date<b[1].date?1:a[1].date>b[1].date?-1:(b[1].ts||0)-(a[1].ts||0))).slice();
 function balance(aid,upto){const a=S.acc[aid];if(a&&LIAB[a.kind])return-loanState(aid,upto).res;let b=+(a&&a.open)||0;
   for(const t of Object.values(S.tx)){if(upto&&t.date>upto)continue;const v=+t.amount||0;
     if(t.type==='in'&&t.acc===aid)b+=v;else if(t.type==='out'&&t.acc===aid)b-=v;else if(t.type==='tr'){if(t.acc===aid)b-=v;if(t.to===aid)b+=v}}
@@ -705,7 +707,8 @@ const txNote=t=>[t.note,...(Array.isArray(t.parts)?t.parts.map(p=>p.note):[])].f
 const LIAB={mort:'Mutuo',loan:'Prestito',debt:'Debito'};
 const liabs=()=>byName(S.acc).filter(([,a])=>LIAB[a.kind]);
 /* piano di ammortamento ricavato dalle rate collegate: interessi = residuo × TAN/12, il resto è capitale */
-function loanState(aid,upto){const a=S.acc[aid]||{},prin=+a.prin||0,tan=+a.tan||0;let res=prin,cap=0,int=0,n=0,last=null;const rows=[];
+function loanState(aid,upto){return memo('ls|'+aid+'|'+(upto||''),()=>loanState0(aid,upto))}
+function loanState0(aid,upto){const a=S.acc[aid]||{},prin=+a.prin||0,tan=+a.tan||0;let res=prin,cap=0,int=0,n=0,last=null;const rows=[];
   const L=Object.entries(S.tx).filter(([,t])=>t.loan&&t.loan.id===aid&&(!upto||t.date<=upto)).sort((x,y)=>x[1].date<y[1].date?-1:x[1].date>y[1].date?1:(x[1].ts||0)-(y[1].ts||0));
   const CY={};if(a.cert)for(const[id,t]of L){const y=t.date.slice(0,4);if(a.cert[y]==null||t.loan.x)continue;const z=CY[y]=CY[y]||{ex:0,pool:0};const v=+t.amount||0;if(t.loan.cap!=null)z.ex+=v-Math.min(v,+t.loan.cap||0);else z.pool+=v}
   for(const[id,t]of L){const v=+t.amount||0;let i=0,c=v;const y=t.date.slice(0,4),z=CY[y];
@@ -1006,7 +1009,7 @@ const detCfg=()=>{const c=(S.cfg&&S.cfg.det&&S.cfg.det.rates)||{},o={};for(const
 const isCash=t=>/contant|cash/i.test(nm('met',t.met,''))||(S.acc[t.acc]&&S.acc[t.acc].kind==='cash');
 const detOf=t=>t&&t.det&&DETK0[t.det.k]?t.det:null;
 const detAmt=t=>{const d=detOf(t);return d?(d.a!=null&&!isNaN(+d.a)?+d.a:+t.amount||0):0};
-const detYearTx=y=>txs().filter(([,t])=>t.type==='out'&&detOf(t)&&t.date.slice(0,4)===String(y));
+const detYearTx=y=>memo('dy'+y,()=>txs().filter(([,t])=>t.type==='out'&&detOf(t)&&t.date.slice(0,4)===String(y)));
 function detWarn(id,t){const d=detOf(t),w=[];if(!d)return w;const pay=d.k!=='casa'&&(isCash(t)||d.trac===false)&&!(d.k==='san'||d.k==='vet'?['farm','ssn'].includes(d.s):false);
   if(pay)w.push(d.k==='san'||d.k==='vet'?'pagata in contanti: per le prestazioni private serve un pagamento tracciabile':'pagata in contanti: serve un pagamento tracciabile');
   if(d.k==='casa'&&isCash(t))w.push('i bonus casa richiedono il bonifico “parlante”');
@@ -1349,7 +1352,12 @@ function keysLabel(per,keys){const ks=[...(keys||[])].sort();if(!ks.length)retur
     return(per==='m'&&ns.length===12)||(per==='q'&&ns.length===4)?'tutto il '+y:out.join(', ')+' '+y}).join(' · ')}
 const CM={roll:'riporta avanzo e sforamento',adj:'solo sforamento (riduce il budget)',save:'solo avanzo (si accumula)'};const cmOf=b=>b.carry===true?'roll':CM[b.carry]?b.carry:'';
 const budScope=b=>(bKind(b)==='in'?'Previsti ':'')+(b.scope==='list'?`${eur(b.amount)} ${b.per==='y'?'all’anno':b.per==='q'?'a trimestre':'al mese'} · ${keysLabel(b.per,b.keys)}`:`${eur(b.amount)} ${BPER[b.per]||''} · sempre`)+(cmOf(b)&&b.scope!=='list'?' · riporto: '+CM[cmOf(b)].split(' (')[0]:'');
-function budSpent(b,seg,SA){const k=bKind(b);let sp=0;for(const x of Object.values(S.tx))if(x.type===k&&x.date>=seg[0]&&x.date<=seg[1]&&(!SA||SA.has(x.acc)))for(const L of lines(x))if(!b.cat||L.cat===b.cat)sp+=L.amount;return sp}
+function spendIdx(){return memo('sidx',()=>{const M=new Map(),push=(k,d,a,acc)=>{let e=M.get(k);if(!e)M.set(k,e=[]);e.push([d,a,acc])};
+  for(const x of Object.values(S.tx)){if((x.type!=='out'&&x.type!=='in')||!x.date)continue;let tot=0;for(const L of lines(x)){push(x.type+'|'+(L.cat||''),x.date,L.amount,x.acc);tot+=L.amount}push(x.type+'|*',x.date,tot,x.acc)}
+  for(const[k,e]of M){e.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);const pre=new Float64Array(e.length+1);for(let i=0;i<e.length;i++)pre[i+1]=pre[i]+e[i][1];M.set(k,{e,pre})}return M})}
+const lowB=(e,d)=>{let lo=0,hi=e.length;while(lo<hi){const m=(lo+hi)>>1;if(e[m][0]<d)lo=m+1;else hi=m}return lo};
+function budSpent(b,seg,SA){const X=spendIdx().get(bKind(b)+'|'+(b.cat||'*'));if(!X)return 0;const lo=lowB(X.e,seg[0]),hi=lowB(X.e,seg[1]+'\uffff');
+  if(!SA)return X.pre[hi]-X.pre[lo];let sp=0;for(let i=lo;i<hi;i++)if(SA.has(X.e[i][2]))sp+=X.e[i][1];return sp}
 function budEval(b,r,SA){let segs=[],lim=0,carry=0;
   if(b.scope==='list'){for(const k of b.keys||[]){const pr=perRange(b.per,k),s0=r&&r[0]>pr[0]?r[0]:pr[0],s1=r&&r[1]<pr[1]?r[1]:pr[1];if(s0>s1)continue;segs.push([s0,s1]);lim+=(b.amts&&b.amts[k]!=null?+b.amts[k]:+b.amount||0)*(dayDiff(s0,s1)+1)/(dayDiff(pr[0],pr[1])+1)}if(!segs.length)return null}
   else{if(!r)return null;segs=[r];lim=(+b.amount||0)*PM[st.per]/PM[b.per||'m'];
