@@ -1,0 +1,33 @@
+{
+  "name": "Conti di famiglia",
+  "short_name": "Conti",
+  "description": "Spese, entrate, conti e budget della famiglia",
+  "lang": "it",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f7f5",
+  "theme_color": "#053b35",
+  "icons": [
+    {
+      "src": "icon-salvadanaio-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-salvadanaio-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-salvadanaio-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./index.html"
+}
