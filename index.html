@@ -87,7 +87,7 @@ main{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,36px) 40px}
 .status{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px}.status:empty{display:none}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
 .p{background:var(--card);border-radius:20px;padding:18px;box-shadow:var(--sh);grid-column:span 6}
-.p.w{grid-column:span 12}.dtt .bti{width:6.2em!important}.dtt .dtm{font-weight:800;border-color:var(--acc)!important}.dtt tr.dtg th{background:var(--soft);text-align:left;font-size:13px}.p.t{grid-column:span 4}.p.e{grid-column:span 8}
+.p.w{grid-column:span 12}input.calc{background:color-mix(in srgb,var(--acc) 14%,var(--card));transition:background .3s}.dtt .bti{width:6.2em!important}.dtt .dtm{font-weight:800;border-color:var(--acc)!important}.dtt tr.dtg th{background:var(--soft);text-align:left;font-size:13px}.p.t{grid-column:span 4}.p.e{grid-column:span 8}
 .czh{cursor:pointer;-webkit-user-select:none;user-select:none}.czb{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px 0 -4px 4px;border-radius:9px;vertical-align:middle;color:var(--mut)}.czb:focus-visible{outline:3px solid var(--acc)}.czb svg{width:18px;height:18px;transition:transform .15s}
 .p.cz>:not(:first-child){display:none!important}.p.cz{align-self:start}.p.cz>.ph,.p.cz>h3{margin-bottom:0}.p.cz .czb svg{transform:rotate(-90deg)}.p.cz{padding-bottom:14px}
 @media(max-width:980px){.p,.p.t,.p.e{grid-column:span 12}}
@@ -274,9 +274,9 @@ const fmtCache=(o)=>{const F=new Intl.DateTimeFormat('it-IT',o),C=new Map();retu
 const fmtDay=fmtCache({weekday:'short',day:'numeric',month:'short'});
 const fmtLong=fmtCache({weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const num=v=>{let s=String(v??'').trim().replace(/[\s€]/g,''),neg=false;if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}
+const num=v=>numD(v,100),numD=(v,k)=>{let s=String(v??'').trim().replace(/[\s€]/g,''),neg=false;if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}
   const c=s.lastIndexOf(','),d=s.lastIndexOf('.');if(c>=0&&d>=0)s=c>d?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(c>=0)s=/^[-+]?\d{1,3}(,\d{3}){2,}$/.test(s)?s.replace(/,/g,''):s.replace(',','.');else if(d>=0&&/^[-+]?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
-  if(!/^[-+]?\d*\.?\d+$/.test(s))return NaN;let n=parseFloat(s);if(neg)n=-n;return Math.round(n*100)/100};
+  if(!/^[-+]?\d*\.?\d+$/.test(s))return NaN;let n=parseFloat(s);if(neg)n=-n;return Math.round(n*k)/k};
 const ini=s=>(String(s||'?').trim()[0]||'?').toUpperCase();
 const PAL=['#e53935','#f4511e','#fb8c00','#fdd835','#7cb342','#43a047','#00897b','#00acc1','#039be5','#1e88e5','#3949ab','#5e35b1','#8e24aa','#d81b60','#6d4c41','#546e7a','#b71c1c','#bf360c','#e65100','#f9a825','#33691e','#1b5e20','#004d40','#006064','#ef9a9a','#ffcc80','#fff176','#a5d6a7','#80cbc4','#90caf9','#b39ddb','#f48fb1'];
 const FREQ={d:{l:'Ogni giorno',days:1},w:{l:'Ogni settimana',days:7},w2:{l:'Ogni 2 settimane',days:14},m:{l:'Ogni mese',mo:1},m2:{l:'Ogni 2 mesi',mo:2},q:{l:'Ogni trimestre',mo:3},h:{l:'Ogni 6 mesi',mo:6},y:{l:'Ogni anno',mo:12}};
@@ -323,12 +323,15 @@ function useLocal(msg){db=null;ROLE='owner';
 async function seedDefaults(){if(readOnly||!isOwn())return;
   if(!Object.keys(S.cat).length)DEFCAT.forEach(([kind,name,color,subs],i)=>put('cat','c'+pad(i+1),{kind,name,color,subs:subs?subs.split(','):[]}));
   if(!Object.keys(S.met).length)DEFMET.forEach(([name,color],i)=>put('met','m'+pad(i+1),{name,color}))}
+let APPCHECK='';
 async function boot(){
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   let cfg=null;try{cfg=(await import('./firebase-config.js')).default}catch(e){}
   if(!cfg||!cfg.apiKey||/INSERISCI/i.test(cfg.apiKey)){st.auth='local';return useLocal('Firebase non è ancora configurato : per ora i dati restano solo in questo browser.')}
   let F;try{F=await import('./firebase-sdk.js')}catch(e){st.auth='local';return useLocal('Impossibile caricare Firebase: dati solo in questo browser.')}
-  CFG=cfg;const app=F.initializeApp(cfg);let fs;
+  CFG=cfg;const app=F.initializeApp(cfg);let fs;APPCHECK='';
+  /* App Check: Firebase accetta solo richieste che arrivano da questa app (non da script o bot) */
+  const ac=cfg.appCheck;if(ac&&ac.siteKey&&F.initializeAppCheck){try{const P=ac.provider==='v3'?F.ReCaptchaV3Provider:F.ReCaptchaEnterpriseProvider;F.initializeAppCheck(app,{provider:new P(ac.siteKey),isTokenAutoRefreshEnabled:true});APPCHECK=ac.provider==='v3'?'reCAPTCHA v3':'reCAPTCHA Enterprise'}catch(e){APPCHECK='';console.warn('App Check',e)}}
   try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=F.getAuth(app);FB={F,auth};
   db={get:async(c,id)=>{const d=await F.getDoc(F.doc(fs,c,id));return d.exists()?d.data():null},set:(c,id,o)=>F.setDoc(F.doc(fs,c,id),o),del:(c,id)=>F.deleteDoc(F.doc(fs,c,id)),listen:(c,next,err)=>F.onSnapshot(F.collection(fs,c),{includeMetadataChanges:true},next,err)};
@@ -517,7 +520,7 @@ const isOwn=()=>ROLE==='owner',canW=()=>ROLE==='owner'||ROLE==='collab';
 const VIEWS_VIS=['riepilogo','movimenti','veicoli','report','elenchi'];
 const viewOK=v=>ROLE!=='visitor'||VIEWS_VIS.includes(v);
 async function initRole(){const em=(user.email||'').toLowerCase(),ck='famconti_role_'+em;ROLE=null;ME={};OWNER='';VIS=null;legacyRules=false;
-  try{let o;try{o=await db.get('meta','owner')}catch(e){if(e&&e.code==='permission-denied'){legacyRules=true;ROLE='owner';return}throw e}
+  try{let o;try{o=await db.get('meta','owner')}catch(e){if(e&&e.code==='permission-denied'){/* con le regole attuali: nessun accesso per questo account */ROLE=null;try{localStorage.removeItem(ck)}catch(x){}return}throw e}
     if(!o){try{await db.set('meta','owner',{email:em,ts:Date.now()});o={email:em}}catch(e){try{o=await db.get('meta','owner')}catch(x){}}}
     OWNER=(o&&o.email)||'';
     if(OWNER===em)ROLE='owner';
@@ -533,7 +536,7 @@ function applyScope(){if(!VIS)return;S.accHid=S.accHid||{};
 function meTab(){const r=ROLES[ROLE]||['—',''];
   return `<div class="grid"><div class="p w"><h3>Il tuo account</h3>${user?`<div class="row"><span class="av" style="--c:var(--acc)">${esc(ini(user.email))}</span><div class="g"><div class="t">${esc(user.email)}</div><div class="meta">${esc(r[0])} · dati sincronizzati con Firebase, funziona anche offline</div></div><button class="btn" id="logout">Esci</button></div>`
     :'<p class="mut">Firebase non è configurato: i dati restano solo in questo browser e hai il controllo completo.</p>'}
-   <p class="sm" style="margin-bottom:0"><b>${esc(r[0])}</b>: ${esc(r[1])}</p>${OWNER&&!isOwn()?`<p class="mut sm">Proprietario: ${esc(OWNER)}</p>`:''}
+   <p class="sm" style="margin-bottom:0"><b>${esc(r[0])}</b>: ${esc(r[1])}</p>${user?`<p class="sm" style="margin:6px 0 0">Protezione dai bot (App Check): ${APPCHECK?`<b style="color:var(--in)">attiva</b> con ${esc(APPCHECK)}`:'<b style="color:#b45309">non configurata</b> · si attiva in firebase-config.js, come in firebase-config.esempio.js'}</p>`:''}${OWNER&&!isOwn()?`<p class="mut sm">Proprietario: ${esc(OWNER)}</p>`:''}
    ${ROLE==='visitor'&&VIS?`<p class="mut sm">Conti visibili: ${esc([...VIS].map(accName).join(', '))}</p>`:''}</div>
    ${legacyRules?`<div class="p w" style="border:2px solid #d97706"><h3>Regole Firestore da aggiornare</h3><p class="sm" style="margin:0">L’app funziona, ma i ruoli (collaboratore, visitatore) e le giacenze si attivano solo dopo aver pubblicato le nuove regole di Firestore.</p></div>`:''}${icPanel()}${czPanel()}</div>`}
 function usersTab(){
@@ -1936,7 +1939,7 @@ const trCat=()=>{const c=cats('out').find(([,c])=>/trasport/i.test(c.name));retu
 const kindSub=(k,et,v)=>k==='fuel'?(unitOf(v)==='kWh'?'Ricarica elettrica':'Carburante'):k==='serv'?'Manutenzione':(EXPT[et]??'');
 function newVehTx(k,vid){if(!accs().length){toast('Prima crea almeno un conto.');return}const v=S.veh[vid];if(!v)return;const L=getL();
   draft={mode:'veh',k,vid,date:today(),odo:'',q:'',ppl:'',amount:'',full:true,items:[],et:'Assicurazione',acc:S.acc[v.acc]?v.acc:(S.acc[L.acc]?L.acc:accs()[0][0]),met:S.met[L.met]?L.met:'',who:S.per[L.who]?L.who:'',cat:trCat(),sub:kindSub(k,'Assicurazione',v),subAuto:true,note:''};openSheet(vehTxForm())}
-function openVehTx(id){const t=S.tx[id];draft={mode:'veh',id,k:VK[t.v.k]?t.v.k:'exp',vid:t.v.id,date:t.date,odo:t.v.odo||'',q:t.v.q||'',ppl:t.v.q&&t.amount?Math.round(t.amount/t.v.q*1000)/1000:'',amount:t.amount,full:t.v.full!==false,items:t.v.items||[],et:t.v.et||'Altro',acc:t.acc,met:t.met||'',who:t.who||'',cat:t.cat||trCat(),sub:t.sub||'',subAuto:false,note:t.note||'',rec:t.rec||'',ts:t.ts};openSheet(vehTxForm())}
+function openVehTx(id){const t=S.tx[id];draft={mode:'veh',id,k:VK[t.v.k]?t.v.k:'exp',vid:t.v.id,date:t.date,odo:t.v.odo||'',q:t.v.q||'',ppl:+t.v.ppl>0?+t.v.ppl:(t.v.q&&t.amount?Math.round(t.amount/t.v.q*1000)/1000:''),amount:t.amount,full:t.v.full!==false,items:t.v.items||[],et:t.v.et||'Altro',acc:t.acc,met:t.met||'',who:t.who||'',cat:t.cat||trCat(),sub:t.sub||'',subAuto:false,note:t.note||'',rec:t.rec||'',ts:t.ts};openSheet(vehTxForm())}
 function vehTxForm(){const d=draft,v=S.veh[d.vid]||{},u=unitOf(v),last=curOdo(d.vid),ml=metL('out',d.met),pl=byName(S.per).map(([id,p])=>[id,p.name]);
   const subs=(S.cat[d.cat]&&S.cat[d.cat].subs)||[],amt=`<input id="v_am" class="amt" inputmode="decimal" value="${esc(fi(d.amount))}" placeholder="0,00"${d.k!=='fuel'?' autofocus':''}>`;
   return `<h2 style="margin-bottom:14px">${d.id?'Modifica spesa veicolo':'Nuova spesa veicolo'}</h2>
@@ -1944,7 +1947,7 @@ function vehTxForm(){const d=draft,v=S.veh[d.vid]||{},u=unitOf(v),last=curOdo(d.
   <div class="two"><div><label for="v_veh">Veicolo</label><select id="v_veh">${opts(vehs().map(([id,x])=>[id,x.name]),d.vid)}</select></div><div><label for="v_dt">Data</label><input id="v_dt" type="date" value="${esc(d.date)}"></div></div>
   <label for="v_odo">Contachilometri (km)</label><input id="v_odo" inputmode="numeric" value="${esc(fi(d.odo))}" placeholder="${last?'ultimo: '+esc(fmtKm(last)):'es. 45230'}">
   ${d.k==='fuel'?`<div class="three"><div><label for="v_q">Quantità (${u})</label><input id="v_q" inputmode="decimal" value="${esc(fi(d.q))}" autofocus></div><div><label for="v_ppl">Prezzo €/${u}</label><input id="v_ppl" inputmode="decimal" value="${esc(fi(d.ppl))}"></div><div><label for="v_am">Importo (€)</label>${amt}</div></div>
-  <p class="sm mut" style="margin:6px 0 0">Scrivi due valori su tre: il terzo si calcola da solo.</p>
+  <p class="sm mut" style="margin:6px 0 0">Scrivi due valori su tre: il terzo si calcola da solo. <span id="v_calc" aria-live="polite"></span></p>
   <label class="chk"><input type="checkbox" id="v_full" ${d.full!==false?'checked':''}> Pieno (serve per calcolare i consumi)</label>`:''}
   ${d.k==='serv'?`<span class="fl">Interventi</span><div class="chips2">${[...SERV,...(d.items||[]).filter(x=>!SERV.includes(x))].map(s=>`<label class="ck"><input type="checkbox" name="v_it" value="${esc(s)}" ${(d.items||[]).includes(s)?'checked':''}><span>${esc(s)}</span></label>`).join('')}</div>`:''}
   ${d.k==='exp'?`<label for="v_et">Tipo di spesa</label><select id="v_et">${opts(Object.keys(EXPT).map(k=>[k,k]),d.et)}</select>`:''}
@@ -1955,10 +1958,19 @@ function vehTxForm(){const d=draft,v=S.veh[d.vid]||{},u=unitOf(v),last=curOdo(d.
   <p class="sm mut" style="margin:10px 0 0">La spesa compare anche in Movimenti, sul conto scelto: è lo stesso movimento.</p>
   <button type="button" class="btn" id="v_astx" style="margin-top:10px">÷ Suddividi tra più categorie o metodi</button>${acts(d.id)}`}
 function readVeh(){const d=draft,v=s=>{const e=$(s);return e?e.value:undefined};d.vid=v('#v_veh')||d.vid;d.date=v('#v_dt');
-  d.odo=($('#v_odo').value.trim()?num($('#v_odo').value):'');if($('#v_q')){d.q=num(v('#v_q'));d.ppl=num(v('#v_ppl'))}d.amount=num(v('#v_am'));
+  d.odo=($('#v_odo').value.trim()?num($('#v_odo').value):'');if($('#v_q')){d.q=numD(v('#v_q'),1000);d.ppl=numD(v('#v_ppl'),1000)}d.amount=num(v('#v_am'));
   if($('#v_full'))d.full=$('#v_full').checked;if(d.k==='serv')d.items=[...document.querySelectorAll('#form input[name=v_it]:checked')].map(x=>x.value);if($('#v_et'))d.et=v('#v_et');
   d.acc=v('#v_ac');d.met=v('#v_me')||'';d.cat=v('#v_ct')||'';const sb=(v('#v_sb')||'').trim();if(sb!==d.sub)d.subAuto=false;d.sub=sb;d.who=v('#v_wh')||'';d.note=(v('#v_nt')||'').trim()}
-function vehTxObj(){const d=draft,odo=d.odo>0?Math.round(d.odo):null,vo={id:d.vid,k:d.k,odo};if(d.k==='fuel'){vo.q=d.q>0?d.q:null;vo.full=!!d.full}if(d.k==='serv')vo.items=d.items||[];if(d.k==='exp')vo.et=d.et||'Altro';
+/* rifornimento: con due valori su tre (litri, prezzo, importo) si calcola il terzo.
+   Si ricalcola il campo che non è tra gli ultimi due modificati; all'apertura si considerano “scritti” litri e importo. */
+function fuelCalc(id){const F={v_q:'#v_q',v_ppl:'#v_ppl',v_am:'#v_am'},val=k=>numD($(F[k]).value,1000);
+  const ed=(draft._ed||['v_am','v_q']).filter(k=>k!==id);ed.push(id);draft._ed=ed.slice(-3);
+  const typed=[...draft._ed].reverse().filter(k=>val(k)>0);if(typed.length<2)return;
+  const src=typed.slice(0,2),tgt=Object.keys(F).find(k=>!src.includes(k));if(!tgt||tgt===id)return;const q=val('v_q'),p=val('v_ppl'),a=val('v_am');let out=null;
+  if(tgt==='v_am'&&q>0&&p>0)out=(q*p).toFixed(2);else if(tgt==='v_ppl'&&q>0&&a>0)out=(a/q).toFixed(3);else if(tgt==='v_q'&&p>0&&a>0)out=(a/p).toFixed(2);
+  if(out!=null){draft._ed=[tgt,...draft._ed.filter(k=>k!==tgt)];const el=$(F[tgt]);el.value=out.replace('.',',');el.classList.add('calc');setTimeout(()=>el.classList.remove('calc'),900);
+    const h=$('#v_calc');if(h)h.textContent=`Calcolato: ${tgt==='v_am'?'importo':tgt==='v_ppl'?'prezzo al litro':'quantità'}.`}}
+function vehTxObj(){const d=draft,odo=d.odo>0?Math.round(d.odo):null,vo={id:d.vid,k:d.k,odo};if(d.k==='fuel'){vo.q=d.q>0?d.q:null;vo.ppl=d.ppl>0?Math.round(d.ppl*1000)/1000:(d.q>0&&d.amount>0?Math.round(d.amount/d.q*1000)/1000:null);vo.full=!!d.full}if(d.k==='serv')vo.items=d.items||[];if(d.k==='exp')vo.et=d.et||'Altro';
   return{type:'out',amount:d.amount,date:d.date,acc:d.acc,to:'',cat:d.cat,sub:d.sub,who:d.who,met:d.met,note:d.note,rec:d.rec||'',ts:d.ts||Date.now(),v:vo}}
 async function addSub(cat,sub){const c=S.cat[cat];if(sub&&c&&!(c.subs||[]).includes(sub))await put('cat',cat,{...c,subs:[...(c.subs||[]),sub].slice(0,60)})}
 async function saveVehTx(){readVeh();const d=draft,e=$('#f_err');
@@ -2269,7 +2281,7 @@ function qGetX(f,r){const t=r.t,id=r.id,d=detOf(t),v=t.v||null,fuel=!!(v&&v.k===
   case'avvisi_detrazione':return d?detWarn(id,t).join(' · '):'';
   case'voce_veicolo':return v&&v.id?(VK[v.k]||'').toLowerCase():'';
   case'pieno':return fuel&&v.full!==false;
-  case'prezzo_litro':return fuel&&+v.q>0?Math.round((+t.amount||0)/+v.q*1000)/1000:'';
+  case'prezzo_litro':return fuel&&+v.ppl>0?+v.ppl:fuel&&+v.q>0?Math.round((+t.amount||0)/+v.q*1000)/1000:'';
   case'interventi':return v&&v.k==='serv'?(v.items||[]).join(', '):'';
   case'spesa_veicolo':return v&&v.k==='exp'?(v.et||'Altro'):'';
   case'prestito':return t.loan&&t.loan.id?nm('acc',t.loan.id,''):'';
@@ -2684,6 +2696,7 @@ async function saveTx(){readTx();const d=draft,e=$('#f_err');let ps=null;
   if(ps){const big=ps.reduce((m,p)=>p.amount>m.amount?p:m,ps[0]);Object.assign(base,{parts:ps,cat:big.cat,sub:big.sub,met:big.met})}
   if(d.tags&&d.tags.length)base.tags=d.tags;if(d.type==='out'&&d.loan&&S.acc[d.loan.id])base.loan=JSON.parse(JSON.stringify(d.loan));if(d.type==='out'&&d.bill)base.bill=d.bill;if(d.type==='out'&&d.det&&detKnown(d.det.k)){const x=JSON.parse(JSON.stringify(d.det));if(x.a!=null&&(isNaN(+x.a)||x.a===''))delete x.a;base.det=x}if(d.oid)base.oid=d.oid;if(d.adj)base.adj=d.adj;
   const vid=d.vid!==undefined?d.vid:(d.v&&d.v.id);if(d.type==='out'&&vid&&S.veh[vid])base.v=d.v&&d.v.id===vid?{...d.v}:{...(d.v||{}),id:vid,k:(d.v&&d.v.k)||'exp',et:(d.v&&d.v.et)||'Altro'};
+  if(base.v&&base.v.k==='fuel'&&base.v.pi==null&&+base.v.q>0&&+base.amount>0)base.v.ppl=Math.round(base.amount/base.v.q*1000)/1000;
   if(d.mode==='rec'||(!d.id&&d.freq)){const id=d.mode==='rec'&&d.id?d.id:nid(),prev=S.rec[id]||{};
     if(await put('rec',id,{...base,start:prev.done?prev.start:d.date,freq:prev.done?prev.freq:d.freq,end:d.end||'',paused:!!d.paused,done:prev.done||0})){closeSheet();toast('Ricorrente salvato.');await runRec()}}
   else{const id=d.id||nid(),before=d.id&&S.tx[d.id]?linksOf(S.tx[d.id]):[],after=d.links||[];if(after.length)base.links=after;if(await put('tx',id,{...base,date:d.date,rec:d.rec||'',ts:d.ts||Date.now()})){if(d.id)await saveLinks(id,before,after);closeSheet();toast(d.id?'Movimento aggiornato.':'Movimento registrato.');
@@ -2860,8 +2873,7 @@ $('#form').addEventListener('change',e=>{const id=e.target.id;
   if(id==='v_et'){readVeh();if(draft.subAuto)draft.sub=kindSub('exp',draft.et);return rerenderForm()}
   if(id==='r_n'){const p=REMP[e.target.value.trim()];if(p){if(p[0]&&!$('#r_mo').value)$('#r_mo').value=p[0];if(p[1]&&!$('#r_km').value)$('#r_km').value=p[1]}}});
 $('#form').addEventListener('input',e=>{const id=e.target.id;if(id==='f_tg')return showTagSug(e.target);if(id==='lk_q'){draft.lq=e.target.value;const v=e.target.value;readTx();$('#form').innerHTML=txForm();const q=$('#lk_q');if(q){q.focus();q.setSelectionRange(v.length,v.length)}return}if(noteCtx(e.target))return showSug(e.target);if(id==='f_am'||/^p_a_/.test(id))return updSum();
-  if(id==='v_q'||id==='v_ppl'||id==='v_am'){const q=num($('#v_q')&&$('#v_q').value),p=num($('#v_ppl')&&$('#v_ppl').value),a=num($('#v_am').value);if(!$('#v_q'))return;
-    if(id!=='v_am'&&q>0&&p>0)$('#v_am').value=(q*p).toFixed(2).replace('.',',');else if(id==='v_am'&&q>0&&a>0)$('#v_ppl').value=(a/q).toFixed(3).replace('.',',');else if(id==='v_q'&&q>0&&a>0&&!(p>0))$('#v_ppl').value=(a/q).toFixed(3).replace('.',',')}});
+  if(id==='v_q'||id==='v_ppl'||id==='v_am'){if(!$('#v_q')||!draft)return;fuelCalc(id)}});
 $('#form').addEventListener('submit',e=>{e.preventDefault();if(!draft)return;draft.mode==='veh'?saveVehTx():draft.mode==='rem'?saveRem():draft.mode?saveTx():saveItem()});
 
 applySettings();render();boot();
