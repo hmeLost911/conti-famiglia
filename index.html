@@ -87,9 +87,9 @@ main{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,36px) 40px}
 .status{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px}.status:empty{display:none}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
 .p{background:var(--card);border-radius:20px;padding:18px;box-shadow:var(--sh);grid-column:span 6}
-.p.w{grid-column:span 12}.dupp{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px}.dupp .ph2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.dupg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.dupb{background:var(--soft);border-radius:10px;padding:8px 10px}input.calc{background:color-mix(in srgb,var(--acc) 14%,var(--card));transition:background .3s}.dtt .bti{width:6.2em!important}.dtt .dtm{font-weight:800;border-color:var(--acc)!important}.dtt tr.dtg th{background:var(--soft);text-align:left;font-size:13px}.p.t{grid-column:span 4}.p.e{grid-column:span 8}
+.p.w{grid-column:span 12}.srow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.srow:first-of-type{border-top:0}.dupp{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px}.dupp .ph2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.dupg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.dupb{background:var(--soft);border-radius:10px;padding:8px 10px}input.calc{background:color-mix(in srgb,var(--acc) 14%,var(--card));transition:background .3s}.dtt .bti{width:6.2em!important}.dtt .dtm{font-weight:800;border-color:var(--acc)!important}.dtt tr.dtg th{background:var(--soft);text-align:left;font-size:13px}.p.t{grid-column:span 4}.p.e{grid-column:span 8}
 .czh{cursor:pointer;-webkit-user-select:none;user-select:none}.czb{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px 0 -4px 4px;border-radius:9px;vertical-align:middle;color:var(--mut)}.czb:focus-visible{outline:3px solid var(--acc)}.czb svg{width:18px;height:18px;transition:transform .15s}
-.p.cz>:not(:first-child){display:none!important}.p.cz{align-self:start}.p.cz>.ph,.p.cz>h3{margin-bottom:0}.p.cz .czb svg{transform:rotate(-90deg)}.p.cz{padding-bottom:14px}
+.hidp{display:none!important}.p.cz>:not(:first-child){display:none!important}.p.cz{align-self:start}.p.cz>.ph,.p.cz>h3{margin-bottom:0}.p.cz .czb svg{transform:rotate(-90deg)}.p.cz{padding-bottom:14px}
 @media(max-width:980px){.p,.p.t,.p.e{grid-column:span 12}}
 .ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;margin-bottom:10px}
 .hero{grid-column:span 12;background:var(--hero);color:#fff;border-radius:24px;padding:clamp(18px,3vw,30px);position:relative;overflow:hidden;box-shadow:0 18px 40px color-mix(in srgb,var(--acc) 28%,transparent)}
@@ -481,7 +481,7 @@ function gInfo(gb,k){
   if(gb==='veh'){const p=S.veh[k];return[p?p.name:'Nessun veicolo',col(p&&p.color),ini(p?p.name:'—')]}
   if(gb==='acc'){const p=S.acc[k];return[p?p.name:'Conto eliminato',col(p&&p.color),ini(p?p.name:'?')]}
   return['Tutti i movimenti','var(--acc)','∑']}
-function vTx(){
+function vTx(){if(!st.gbI){st.gbI=1;if(SET.gbDef&&GB[SET.gbDef])st.gb=SET.gbDef}
   const list=filtered(),f=st.f,nf=['acc','cat','sub','who','met','type','veh','q'].filter(k=>f[k]).length,nTx=new Set(list.map(e=>e[0])).size;
   const sI=list.reduce((s,[,t,L])=>s+(t.type==='in'?L.amount:0),0),sO=list.reduce((s,[,t,L])=>s+(t.type==='out'?L.amount:0),0);
   const G=new Map();for(const[id,t,L,li]of list){const k=gKey(st.gb,{...t,cat:L.cat,sub:L.sub,met:L.met,v:t.v&&t.v.pi!=null&&t.v.pi!==li?null:t.v});if(!G.has(k))G.set(k,{k,items:new Map(),i:0,o:0});const g=G.get(k);
@@ -538,7 +538,7 @@ function meTab(){const r=ROLES[ROLE]||['—',''];
     :'<p class="mut">Firebase non è configurato: i dati restano solo in questo browser e hai il controllo completo.</p>'}
    <p class="sm" style="margin-bottom:0"><b>${esc(r[0])}</b>: ${esc(r[1])}</p>${user?`<p class="sm" style="margin:6px 0 0">Protezione dai bot (App Check): ${APPCHECK?`<b style="color:var(--in)">attiva</b> con ${esc(APPCHECK)}`:'<b style="color:#b45309">non configurata</b> · si attiva in firebase-config.js, come in firebase-config.esempio.js'}</p>`:''}${OWNER&&!isOwn()?`<p class="mut sm">Proprietario: ${esc(OWNER)}</p>`:''}
    ${ROLE==='visitor'&&VIS?`<p class="mut sm">Conti visibili: ${esc([...VIS].map(accName).join(', '))}</p>`:''}</div>
-   ${legacyRules?`<div class="p w" style="border:2px solid #d97706"><h3>Regole Firestore da aggiornare</h3><p class="sm" style="margin:0">L’app funziona, ma i ruoli (collaboratore, visitatore) e le giacenze si attivano solo dopo aver pubblicato le nuove regole di Firestore.</p></div>`:''}${icPanel()}${czPanel()}</div>`}
+   ${legacyRules?`<div class="p w" style="border:2px solid #d97706"><h3>Regole Firestore da aggiornare</h3><p class="sm" style="margin:0">L’app funziona, ma i ruoli (collaboratore, visitatore) e le giacenze si attivano solo dopo aver pubblicato le nuove regole di Firestore.</p></div>`:''}${icPanel()}</div>`}
 function usersTab(){
   if(!db)return `<div class="p w"><h3>Utenti e permessi</h3><p class="mut" style="margin:0">Disponibile quando l’app usa Firebase.</p></div>`;
   if(legacyRules)return `<div class="p w"><h3>Utenti e permessi</h3><p style="margin:0">Pubblica prima le nuove regole di Firestore, poi riapri l’app: il primo accesso diventa proprietario.</p></div>`;
@@ -568,9 +568,10 @@ async function usersChange(t){if(t.dataset.urole){const em=t.dataset.urole,u=S.u
   return false}
 
 /* ---------- impostazioni in tre gruppi ---------- */
-const LG={account:['Account',['me','users']],storage:['Storage',['bkp','imp','exp','arc']],setup:['Setup',['acc','gia','cat','per','met','bud','rul','tag','dtab','chk','dup','set']]};
-Object.assign(LT,{me:['Profilo','',''],users:['Utenti e permessi','',''],bkp:['Backup su Drive','',''],imp:['Importa','',''],exp:['Esporta','',''],gia:['Giacenze','conguaglio','Nuovo'],set:['Pagine','',''],rul:['Regole','regola','Nuova'],tag:['Etichette','',''],dtab:['Detrazioni','',''],dup:['Doppioni','',''],chk:['Correzioni','','']});
-const ltOK=k=>isOwn()?!!LT[k]&&k!=='dati':ROLE==='collab'?['me','bkp','exp','set','dtab','dup'].includes(k):k==='me';
+const LG={account:['Account',['me','users']],elenchi:['Elenchi',['acc','gia','cat','per','met','tag']],regole:['Budget e regole',['bud','rul','dtab']],controllo:['Controllo dei dati',['chk','dup']],pagine:['Pagine',['pg','pgh','pgb','pgd','pgm','pgv','pgr']],storage:['Dati e backup',['bkp','imp','exp','arc']]};
+Object.assign(LT,{me:['Profilo','',''],users:['Utenti e permessi','',''],bkp:['Backup su Drive','',''],imp:['Importa','',''],exp:['Esporta','',''],gia:['Giacenze','conguaglio','Nuovo'],set:['Pagine','',''],rul:['Regole','regola','Nuova'],tag:['Etichette','',''],dtab:['Detrazioni','',''],dup:['Doppioni','',''],pg:['Generale','',''],pgh:['Riepilogo','',''],pgb:['Budget','',''],pgd:['Detrazioni','',''],pgm:['Movimenti','',''],pgv:['Veicoli','',''],pgr:['Report','',''],chk:['Correzioni','','']});
+const PGV={pgh:'riepilogo',pgb:'budget',pgd:'detrazioni',pgm:'movimenti',pgv:'veicoli',pgr:'report'};
+const ltOK=k=>{if(k==='set')return false;if(k==='pg')return!!ROLE;if(PGV[k])return!!ROLE&&viewOK(PGV[k]);return isOwn()?!!LT[k]&&k!=='dati':ROLE==='collab'?['me','bkp','exp','dtab','dup'].includes(k):k==='me'};
 const lgOf=k=>Object.keys(LG).find(g=>LG[g][1].includes(k))||'setup';
 function impTab(){return `<div class="grid"><div class="p e"><h3>Importa</h3><p class="mut sm" style="margin-bottom:12px">Un backup .json o .json.gz di questa app, il <b>database di Expense Manager</b> (.db, anche dentro uno .zip), oppure un file .csv: l’esportazione di Expense Manager, l’estratto conto della banca, o il CSV di questa app. Dal telefono puoi sceglierlo anche da Google Drive. Prima di importare vedi un’anteprima.</p>
   <label class="btn" for="imfile" style="display:inline-grid;place-items:center;margin:0;color:var(--ink)">Scegli un file…</label><input type="file" id="imfile" style="position:absolute;opacity:0;width:1px;height:1px">${impPanel()}</div>
@@ -1394,7 +1395,7 @@ function rulFromTx(){readTx();const d=draft,c=[];if(d.note)c.push({f:'note',op:'
 
 
 
-function vLists(){if(st.lt==='dati')st.lt='imp';if(!ltOK(st.lt))st.lt=Object.values(LG).flatMap(g=>g[1]).find(ltOK)||'me';const k=st.lt,t=today(),pen='<svg class="i" viewBox="0 0 24 24" style="width:18px"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+function vLists(){if(st.lt==='dati')st.lt='imp';if(st.lt==='set')st.lt='pg';if(!ltOK(st.lt))st.lt=Object.values(LG).flatMap(g=>g[1]).find(ltOK)||'me';const k=st.lt,t=today(),pen='<svg class="i" viewBox="0 0 24 24" style="width:18px"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   const use=(f,id)=>Object.values(S.tx).filter(x=>x[f]===id).length;
   const row=(id,o,sub,right)=>`<div class="row"><span class="av" style="--c:${col(o.color)}">${esc(ini(o.name))}</span><div class="g"><div class="t">${esc(o.name)}</div>${sub?`<div class="meta">${sub}</div>`:''}</div>${right||''}<button class="ibtn" data-edit="${k}" data-id="${esc(id)}" aria-label="Modifica">${pen}</button></div>`;
   let body;
@@ -1405,7 +1406,7 @@ function vLists(){if(st.lt==='dati')st.lt='imp';if(!ltOK(st.lt))st.lt=Object.val
   else if(k==='me')body=meTab();else if(k==='users')body=usersTab();else if(k==='imp')body=impTab();else if(k==='exp')body=expTab();else if(k==='bkp')body=bkpTab();else if(k==='gia')body=giaTab();else if(k==='rul')body=rulTab();else if(k==='tag')body=tagTab();else if(k==='chk')body=chkTab();else if(k==='dtab')body=dtabTab();else if(k==='dup')body=dupTab();
   else if(k==='dati')body=dataTab();
   else if(k==='arc')body=`<div class="arcs">${arcTab()}</div>`;
-  else if(k==='set')body=setTab();
+  else if(k==='set'||k==='pg')body=pgGenTab();else if(PGV[k])body=pgTab(k);
   else body=`<div class="p w">${byName(S[k]).map(([id,o])=>{const n=use(k==='per'?'who':'met',id);return row(id,o,n+' moviment'+(n===1?'o':'i'))}).join('')||`<div class="empty">${k==='per'?'Aggiungi le persone della famiglia: potrai indicare chi ha pagato ogni spesa e chi ha ricevuto ogni entrata.':'Nessun metodo di pagamento.'}</div>`}</div>`;
   const seed=k==='cat'&&!Object.keys(S.cat).length?'<button class="btn" id="seedcat">Crea categorie predefinite</button>':k==='met'&&!Object.keys(S.met).length?'<button class="btn" id="seedmet">Crea metodi predefiniti</button>':'';
   return `<div class="ph" style="margin-bottom:12px"><h2>Impostazioni</h2>${['acc','per','met','bud','gia','rul'].includes(k)&&isOwn()?`<button class="btn pri" data-new="${k}">+ ${LT[k][2]} ${k==='met'?'metodo':LT[k][1]}</button>`:''}</div>
@@ -2494,7 +2495,7 @@ const SECS=[['hero','Saldo totale'],['pills','Entrate, uscite e risparmio'],['ch
 function setSave(){try{localStorage.setItem(SETK,JSON.stringify(SET))}catch(e){}applySettings()}
 function applySettings(){const r=document.documentElement;r.dataset.t=SET.theme||'auto';
   const tc={smeraldo:'#053b35',notte:'#0a1513',ardesia:'#17212c',rosa:'#3a1720',grafite:'#1a1a1a',bn:'#000000',nb:'#000000'}[SET.theme]||(matchMedia('(prefers-color-scheme: dark)').matches?'#0a1513':'#053b35');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=tc;
-  let el=document.getElementById('secstyle');if(!el){el=document.createElement('style');el.id='secstyle';document.head.appendChild(el)}el.textContent=SECS.filter(([k])=>SET.hide&&SET.hide[k]).map(([k])=>`[data-sec="${k}"]{display:none!important}`).join('')}
+  let el=document.getElementById('secstyle');if(!el){el=document.createElement('style');el.id='secstyle';document.head.appendChild(el)}el.textContent=SECS.filter(([k])=>homeHid()[k]).map(([k])=>`[data-sec="${k}"]{display:none!important}`).join('')}
 function accSet(mode,one){if(mode==='sel'){const s=(SET.accSel||[]).filter(id=>S.acc[id]);if(s.length)return new Set(s)}if(mode==='main'&&S.acc[SET.main])return new Set([SET.main]);if(mode==='one'&&S.acc[one])return new Set([one]);
   const AR=accArc();if(mode==='allx'||!AR.size)return null;return new Set(accs().map(([id])=>id).filter(id=>!AR.has(id)))}
 function sumAccs(){return accSet(SET.accMode||'all',SET.accOne)}
@@ -2508,22 +2509,43 @@ function sumsA(r,SA){if(r)return{i:sumIdx('in|#',r,SA),o:sumIdx('out|#',r,SA)};l
 function repAccs(){return accSet(SET.repAcc||'all',SET.repOne)}
 function repAccSwitch(SA){const c=accCombo('rp_accsel',SET.repAcc||'all',SET.repOne,'Conti nel report');return c?`<div class="ctl cbx">${c}${ROLE!=='visitor'?'<button class="blnk" data-goset>Conti scelti ›</button>':''}</div>`:''}
 function accSwitch(SA){const c=accCombo('acc_sel',SET.accMode||'all',SET.accOne,'Conti nel riepilogo');return c?`<div class="ctl cbx">${c}${ROLE!=='visitor'?`<button class="blnk" data-goset>${S.acc[SET.main]?'Modifica':'Scegli il principale'} ›</button>`:''}</div>`:''}
-function setTab(){const A=accs(),mode=SET.accMode||'all',GP=SET.giaPer||[];
-  return `<div class="grid"><div class="p"><h3>Saldi del periodo</h3><p class="mut sm" style="margin-top:0">I saldi mostrano entrate − uscite del periodo. Scegli quando aggiungere la giacenza iniziale e finale di ogni conto (con i trasferimenti).</p>
+/* sezioni delle pagine che si possono nascondere o comprimere: chiave = pagina|inizio del titolo */
+const SECCAT={budget:[['budget|soglia delle uscite','Soglia delle uscite'],['budget|andamento','Andamento dell’anno']],
+  detrazioni:[['detrazioni|filtri','Filtri'],['detrazioni|da controllare','Da controllare'],['detrazioni|lavori in casa','Lavori in casa'],['detrazioni|spese dell','Spese dell’anno'],['detrazioni|percentuali e limiti','Percentuali e limiti']],
+  veicoli:[['veicoli|promemoria e scadenze','Promemoria e scadenze'],['veicoli|consumi','Consumi'],['veicoli|spese per mese','Spese per mese'],['veicoli|registro','Registro']],
+  report:[['report|grafico personalizzato','Grafico personalizzato'],['report|andamento del saldo','Andamento del saldo'],['report|le uscite più alte','Le 10 uscite più alte'],['report|le entrate più alte','Le 10 entrate più alte'],['report|previsione','Previsione a 90 giorni']]};
+const HOMECZ={cat:'riepilogo|uscite per categoria',upc:'riepilogo|in arrivo',saldi:'riepilogo|saldi del periodo',bud:'riepilogo|budget',bol:'riepilogo|bollette attese',deb:'riepilogo|debiti e prestiti',det:'riepilogo|detrazioni',met:'riepilogo|per metodo di pagamento',trend:'riepilogo|andamento',per:'riepilogo|per persona',gia:'riepilogo|giacenze per tipo'};
+const secRow=(label,show,cz,attrS,attrC)=>`<div class="srow"><span class="g">${esc(label)}</span><label class="ck" style="margin:0"><input type="checkbox" ${attrS} ${show?'checked':''}><span>Mostra</span></label>${attrC?`<label class="ck" style="margin:0"><input type="checkbox" ${attrC} ${cz?'checked':''} ${show?'':'disabled'}><span>Compressa</span></label>`:'<span></span>'}</div>`;
+const secNote=`<p class="mut sm" style="margin:0 0 8px">“Mostra” toglie o rimette la sezione nella pagina; “Compressa” la apre già chiusa (puoi sempre aprirla toccando il titolo). Valgono per il tuo account${db?' su tutti i dispositivi':''}.</p>`;
+function secsPanel(v){const L=SECCAT[v]||[];if(!L.length)return'';const H=PREF.hide||{};
+  return `<div class="p w"><h3>Sezioni da mostrare</h3>${secNote}${L.map(([k,l])=>secRow(l,!H[k],!!PREF.cz[k]||Object.keys(PREF.cz).some(x=>x.startsWith(k)&&PREF.cz[x]),`data-pgh="${esc(k)}"`,`data-pgc="${esc(k)}"`)).join('')}</div>`}
+function pgGenTab(){const GP=SET.giaPer||[];
+  return `<div class="grid"><div class="p w"><h3>Tema</h3><p class="mut sm" style="margin-top:0">Vale per questo dispositivo.</p><div class="themes">${Object.entries(THEMES).map(([k,[n,d,c]])=>`<label class="th"><input type="radio" name="s_theme" value="${k}" ${(SET.theme||'auto')===k?'checked':''}><span class="sw"><i style="background:${c[2]}"></i><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></span><b>${n}</b><small>${d}</small></label>`).join('')}</div></div>
+   <div class="p"><h3>Saldi del periodo</h3><p class="mut sm" style="margin-top:0">I saldi mostrano entrate − uscite del periodo. Scegli quando aggiungere la giacenza iniziale e finale di ogni conto (con i trasferimenti). Vale per riepilogo e report.</p>
    <span class="fl">Mostra le giacenze quando guardi</span><div class="chips2">${[['all','Tutto'],['y','Anno'],['q','Trimestre'],['m','Mese'],['w','Settimana'],['d','Giorno']].map(([k,l])=>`<label class="ck"><input type="checkbox" name="s_gp" value="${k}" ${GP.includes(k)?'checked':''}><span>${l}</span></label>`).join('')}</div>
-   <p class="mut sm" style="margin:8px 0 0">${GP.length?'':'Ora non vengono mai mostrate.'}</p></div><div class="p w"><h3>Tema</h3><p class="mut sm" style="margin-top:0">Vale per questo dispositivo.</p><div class="themes">${Object.entries(THEMES).map(([k,[n,d,c]])=>`<label class="th"><input type="radio" name="s_theme" value="${k}" ${(SET.theme||'auto')===k?'checked':''}><span class="sw"><i style="background:${c[2]}"></i><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></span><b>${n}</b><small>${d}</small></label>`).join('')}</div></div>
-  <div class="p"><h3>Conti nel riepilogo</h3><label for="s_main">Conto principale</label><select id="s_main"><option value="">—</option>${opts(A.map(([id,a])=>[id,a.name]),SET.main)}</select>
-   <span class="fl">Il riepilogo mostra</span>${[['all','Tutti i conti'],['main','Solo il conto principale'],['sel','I conti che scelgo']].map(([v,l])=>`<label class="chk"><input type="radio" name="s_mode" value="${v}" ${mode===v?'checked':''} ${v==='main'&&!S.acc[SET.main]?'disabled':''}> ${l}</label>`).join('')}
+   <p class="mut sm" style="margin:8px 0 0">${GP.length?'':'Ora non vengono mai mostrate.'}</p></div>${czPanel().replace('<div class="p w">','<div class="p">')}</div>`}
+function pgTab(k){const v=PGV[k],A=accs(),mode=SET.accMode||'all';let top='';
+  if(v==='riepilogo'){const H=homeHid();top=`<div class="p"><h3>Conti nel riepilogo</h3><label for="s_main">Conto principale</label><select id="s_main"><option value="">—</option>${opts(A.map(([id,a])=>[id,a.name]),SET.main)}</select>
+   <span class="fl">Il riepilogo mostra</span>${[['all','Tutti i conti'],['main','Solo il conto principale'],['sel','I conti che scelgo']].map(([vv,l])=>`<label class="chk"><input type="radio" name="s_mode" value="${vv}" ${mode===vv?'checked':''} ${vv==='main'&&!S.acc[SET.main]?'disabled':''}> ${l}</label>`).join('')}
    ${mode==='sel'?`<div class="chips2" style="margin-top:8px">${A.map(([id,a])=>`<label class="ck"><input type="checkbox" id="s_acc_${esc(id)}" ${(SET.accSel||[]).includes(id)?'checked':''}><span>${esc(a.name)}</span></label>`).join('')}</div>`:''}
    <p class="mut sm">Saldo, entrate e uscite, categorie, budget, andamento e scadenze del riepilogo considerano solo questi conti. Puoi cambiare al volo dai pulsanti in cima al riepilogo.</p></div>
-  <div class="p"><h3>Sezioni del riepilogo</h3>${SECS.map(([k,l])=>`<label class="chk"><input type="checkbox" id="s_sec_${k}" ${SET.hide&&SET.hide[k]?'':'checked'}> ${l}</label>`).join('')}</div></div>`}
+   <div class="p"><h3>Sezioni da mostrare</h3>${secNote}${SECS.map(([kk,l])=>secRow(l,!H[kk],HOMECZ[kk]&&!!PREF.cz[HOMECZ[kk]],`id="s_sec_${kk}"`,HOMECZ[kk]?`data-pgc="${HOMECZ[kk]}"`:'')).join('')}</div>`}
+  else if(v==='budget')top=`<div class="p w"><h3>Conti del budget</h3><p class="mut sm" style="margin-top:0">${SET.budAcc?'Il budget usa conti scelti apposta: '+esc(accLabel(SET.budAcc,SET.budOne)||'tutti')+'.':'Il budget usa gli stessi conti del riepilogo.'}</p>${SET.budAcc?'<button class="btn" id="bd_accrst">Usa i conti del riepilogo</button>':'<a class="btn" href="#budget">Scegli altri conti dalla pagina Budget</a>'}</div>`;
+  else if(v==='detrazioni')top=`<div class="p w"><h3>Percentuali e limiti</h3><p class="mut sm" style="margin-top:0">La tabella delle casistiche, con lo storico per anno, è in Budget e regole › Detrazioni.</p>${isOwn()||ROLE==='collab'?'<button class="btn" id="dtab_go">Apri la tabella</button>':''}</div>`;
+  else if(v==='movimenti')top=`<div class="p w"><h3>Elenco dei movimenti</h3><label for="s_gbdef">Raggruppa all’apertura per</label><select id="s_gbdef" style="max-width:20em">${opts(Object.entries(GB),SET.gbDef||'day')}</select><p class="mut sm" style="margin:6px 0 0">Su questo dispositivo. Dal giorno puoi aggiungere un movimento con il pulsante + accanto alla data.</p></div>`;
+  else if(v==='report')top=`<div class="p w"><h3>Conti del report</h3><p class="mut sm" style="margin-top:0">I conti del report si scelgono in cima alla pagina Report: ${esc(accLabel(SET.repAcc||'all',SET.repOne)||'tutti i conti')}.</p><a class="btn" href="#report">Apri il report</a></div>`;
+  return `<div class="grid">${top}${secsPanel(v)}${v==='veicoli'&&!SECCAT.veicoli?'':''}</div>`}
+
 function setChange(e){const t=e.target,id=t.id||'';
   if(t.name==='s_gp'){SET.giaPer=[...document.querySelectorAll('input[name=s_gp]')].filter(x=>x.checked).map(x=>x.value);setSave();render();return true}
   if(t.name==='s_theme'){SET.theme=t.value;setSave();render();return true}if(t.name==='s_icon'){PREF.icon=t.value;prefSave();applyIcon(t.value);toast('Icona cambiata. Per la schermata Home vedi le istruzioni qui sotto.');return true}
   if(id==='s_main'){SET.main=t.value;if(!t.value&&SET.accMode==='main')SET.accMode='all';setSave();render();return true}
   if(t.name==='s_mode'){SET.accMode=t.value;setSave();render();return true}
   if(id.startsWith('s_acc_')){const a=id.slice(6),s=new Set(SET.accSel||[]);if(t.checked)s.add(a);else s.delete(a);SET.accSel=[...s];setSave();render();return true}
-  if(id.startsWith('s_sec_')){SET.hide={...(SET.hide||{}),[id.slice(6)]:!t.checked};setSave();return true}
+  if(id.startsWith('s_sec_')){PREF.home={...homeHid(),[id.slice(6)]:!t.checked};prefSave();applySettings();return true}
+  if(t.dataset.pgh!=null){const k=t.dataset.pgh;PREF.hide={...(PREF.hide||{})};if(t.checked)delete PREF.hide[k];else PREF.hide[k]=1;prefSave();return true}
+  if(t.dataset.pgc!=null){const k=t.dataset.pgc;if(t.checked)PREF.cz[k]=1;else delete PREF.cz[k];prefSave();return true}
+  if(id==='s_gbdef'){SET.gbDef=t.value;st.gb=t.value;setSave();return true}
   return false}
 
 /* ---------- proposta di ricorrenti dall'analisi dei movimenti ---------- */
@@ -2580,7 +2602,7 @@ function render(){document.documentElement.dataset.role=ROLE||'';setTimeout(()=>
 let PREF={cz:{}},prefT=null;
 const prefEm=()=>((user&&user.email)||'').toLowerCase(),prefKey=()=>'famconti_pref_'+(prefEm()||'locale');
 function prefLoadLocal(){try{PREF=JSON.parse(localStorage.getItem(prefKey())||'null')||{}}catch(e){PREF={}}if(!PREF.cz||typeof PREF.cz!=='object')PREF.cz={}}
-async function prefLoadRemote(){const em=prefEm();if(!db||!em)return;try{const o=await db.get('prefs',em);if(prefEm()!==em||!o||!(o.cz||o.icon))return;o.cz=o.cz||{};if((o.ts||0)<(PREF.ts||0))return;PREF={...o,cz:{...o.cz}};try{localStorage.setItem(prefKey(),JSON.stringify(PREF))}catch(e){}if(PREF.icon)applyIcon(PREF.icon);render()}catch(e){}}
+async function prefLoadRemote(){const em=prefEm();if(!db||!em)return;try{const o=await db.get('prefs',em);if(prefEm()!==em||!o||!(o.cz||o.icon))return;o.cz=o.cz||{};if((o.ts||0)<(PREF.ts||0))return;PREF={...o,cz:{...o.cz}};try{localStorage.setItem(prefKey(),JSON.stringify(PREF))}catch(e){}if(PREF.icon)applyIcon(PREF.icon);applySettings();render()}catch(e){}}
 function prefSave(){PREF.ts=Date.now();try{localStorage.setItem(prefKey(),JSON.stringify(PREF))}catch(e){}const em=prefEm();if(!db||!em)return;clearTimeout(prefT);
   prefT=setTimeout(()=>{try{Promise.resolve(db.set('prefs',em,JSON.parse(JSON.stringify(PREF)))).catch(()=>{})}catch(e){}},1200)}
 const czNorm=x=>String(x||'').replace(/\([^)]*\d[^)]*\)/g,'').replace(/[\d.,€%]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase().slice(0,60);
@@ -2589,9 +2611,11 @@ function czApply(){const v=cur(),V=$('#view');if(!V)return;
   V.querySelectorAll('.p').forEach(p=>{if(p.classList.contains('hero'))return;
     if(p.tagName==='DETAILS'){const sm=p.querySelector(':scope>summary');const n=sm&&czNorm(sm.textContent);if(!n)return;const k=v+'|'+n;p.dataset.czk=k;if(k in PREF.cz)p.open=!PREF.cz[k];return}
     const f=p.firstElementChild;if(!f)return;const h=f.tagName==='H3'?f:f.classList.contains('ph')?f.querySelector(':scope>h3,:scope>div>h3'):null;if(!h)return;
-    const n=czNorm(h.textContent);if(!n)return;const k=v+'|'+n,c=!!PREF.cz[k];p.dataset.czk=k;p.classList.toggle('cz',c);h.classList.add('czh');
+    const n=czNorm(h.textContent);if(!n)return;const k=v+'|'+n,c=!!PREF.cz[k];p.dataset.czk=k;if(pgHid(k)){p.classList.add('hidp');return}p.classList.toggle('cz',c);h.classList.add('czh');
     let b=h.querySelector('.czb');if(!b){h.insertAdjacentHTML('beforeend',`<button class="czb" type="button">${CZI}</button>`);b=h.querySelector('.czb')}
     b.setAttribute('aria-expanded',String(!c));b.setAttribute('aria-label',(c?'Espandi ':'Comprimi ')+h.textContent.trim())})}
+const pgHid=k=>{const H=PREF.hide||{};for(const x in H)if(H[x]&&(k===x||k.startsWith(x)))return true;return false};
+const homeHid=()=>PREF.home||(SET.hide&&typeof SET.hide==='object'?SET.hide:{});
 function czToggle(p){const k=p.dataset.czk;if(!k)return;const c=!PREF.cz[k];if(c)PREF.cz[k]=1;else delete PREF.cz[k];prefSave();render()}
 $('#view').addEventListener('click',e=>{const sm=e.target.closest('summary');
   if(sm){const d=sm.parentElement;if(d&&d.dataset&&d.dataset.czk&&d.classList.contains('p')){const c=d.open;if(c)PREF.cz[d.dataset.czk]=1;else PREF.cz[d.dataset.czk]=0;prefSave()}return}
