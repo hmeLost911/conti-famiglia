@@ -1,6 +1,6 @@
 // Service worker: rende l'app installabile e utilizzabile offline.
 // I dati offline sono gestiti da Firestore; qui si mettono in cache solo i file dell'app.
-const CACHE = 'conti-famiglia-v29';
+const CACHE = 'conti-famiglia-v30';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'firebase-sdk.js',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
   'icon-casa-192.png', 'icon-salvadanaio-192.png', 'icon-tetto-192.png', 'icon-ciambella-192.png', 'icon-portafoglio-192.png',

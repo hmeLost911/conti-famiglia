@@ -87,7 +87,7 @@ main{max-width:1180px;margin:0 auto;padding:20px clamp(14px,3vw,36px) 40px}
 .status{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px}.status:empty{display:none}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
 .p{background:var(--card);border-radius:20px;padding:18px;box-shadow:var(--sh);grid-column:span 6}
-.p.w{grid-column:span 12}input.calc{background:color-mix(in srgb,var(--acc) 14%,var(--card));transition:background .3s}.dtt .bti{width:6.2em!important}.dtt .dtm{font-weight:800;border-color:var(--acc)!important}.dtt tr.dtg th{background:var(--soft);text-align:left;font-size:13px}.p.t{grid-column:span 4}.p.e{grid-column:span 8}
+.p.w{grid-column:span 12}.dupp{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px}.dupp .ph2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.dupg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.dupb{background:var(--soft);border-radius:10px;padding:8px 10px}input.calc{background:color-mix(in srgb,var(--acc) 14%,var(--card));transition:background .3s}.dtt .bti{width:6.2em!important}.dtt .dtm{font-weight:800;border-color:var(--acc)!important}.dtt tr.dtg th{background:var(--soft);text-align:left;font-size:13px}.p.t{grid-column:span 4}.p.e{grid-column:span 8}
 .czh{cursor:pointer;-webkit-user-select:none;user-select:none}.czb{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px 0 -4px 4px;border-radius:9px;vertical-align:middle;color:var(--mut)}.czb:focus-visible{outline:3px solid var(--acc)}.czb svg{width:18px;height:18px;transition:transform .15s}
 .p.cz>:not(:first-child){display:none!important}.p.cz{align-self:start}.p.cz>.ph,.p.cz>h3{margin-bottom:0}.p.cz .czb svg{transform:rotate(-90deg)}.p.cz{padding-bottom:14px}
 @media(max-width:980px){.p,.p.t,.p.e{grid-column:span 12}}
@@ -397,13 +397,13 @@ const nm=(k,id,dflt)=>S[k][id]?S[k][id].name:dflt;
 const catName=t=>t.type==='tr'?'Trasferimento':nm('cat',t.cat,'Senza categoria');
 const catColor=t=>t.type==='tr'?'#2747e8':col(S.cat[t.cat]&&S.cat[t.cat].color);
 const accName=id=>id===''?'Conguaglio':S.acc[id]?S.acc[id].name:(S.accHid&&S.accHid[id]?S.accHid[id].name:'Conto eliminato');
-const lines=t=>t.type!=='tr'&&Array.isArray(t.parts)&&t.parts.length>1?t.parts.map(p=>({amount:+p.amount||0,cat:p.cat||'',sub:p.sub||'',met:p.met||'',note:p.note||''})):[{amount:+t.amount||0,cat:t.cat||'',sub:t.sub||'',met:t.met||'',note:''}];
+const lines=t=>t.type!=='tr'&&Array.isArray(t.parts)&&t.parts.length>1?t.parts.map(p=>({amount:+p.amount||0,cat:p.cat||'',sub:p.sub||'',met:p.met||'',note:p.note||'',who:p.who||t.who||''})):[{amount:+t.amount||0,cat:t.cat||'',sub:t.sub||'',met:t.met||'',note:'',who:t.who||''}];
 const sgn=t=>t.type==='in'?'+':t.type==='out'?'−':'';const cls=t=>t.type==='in'?'in':t.type==='out'?'out':'';
 function filtered(){const f=st.f,q=f.q.trim().toLowerCase(),r=range(st.per,st.a),out=[];
   for(const[id,t]of txs()){if(!inR(t,r))continue;if(f.acc&&t.acc!==f.acc&&t.to!==f.acc)continue;if(f.type&&t.type!==f.type)continue;
-    if(f.who&&!(f.who==='_'?!S.per[t.who]:t.who===f.who))continue;if(f.veh&&!(t.v&&t.v.id===f.veh))continue;
-    lines(t).forEach((L,i)=>{if(f.veh&&t.v&&t.v.pi!=null&&i!==t.v.pi)return;if(f.cat&&!(f.cat==='_'?t.type!=='tr'&&!S.cat[L.cat]:L.cat===f.cat))return;if(f.sub&&(L.sub||'')!==(f.sub==='\u0000'?'':f.sub))return;if(f.met&&!(f.met==='_'?!S.met[L.met]:L.met===f.met))return;
-      if(q&&![t.note,L.note,t.type==='tr'?'trasferimento':nm('cat',L.cat,''),L.sub,nm('per',t.who,''),nm('met',L.met,''),t.v?nm('veh',t.v.id,''):'',tagsOf(t).map(g=>'#'+g).join(' ')].join(' ').toLowerCase().includes(q))return;
+    if(f.veh&&!(t.v&&t.v.id===f.veh))continue;
+    lines(t).forEach((L,i)=>{if(f.who&&!(f.who==='_'?!S.per[L.who]:L.who===f.who))return;if(f.veh&&t.v&&t.v.pi!=null&&i!==t.v.pi)return;if(f.cat&&!(f.cat==='_'?t.type!=='tr'&&!S.cat[L.cat]:L.cat===f.cat))return;if(f.sub&&(L.sub||'')!==(f.sub==='\u0000'?'':f.sub))return;if(f.met&&!(f.met==='_'?!S.met[L.met]:L.met===f.met))return;
+      if(q&&![t.note,L.note,t.type==='tr'?'trasferimento':nm('cat',L.cat,''),L.sub,nm('per',L.who||t.who,''),nm('met',L.met,''),t.v?nm('veh',t.v.id,''):'',tagsOf(t).map(g=>'#'+g).join(' ')].join(' ').toLowerCase().includes(q))return;
       out.push([id,t,L,i])})}
   return out}
 
@@ -568,9 +568,9 @@ async function usersChange(t){if(t.dataset.urole){const em=t.dataset.urole,u=S.u
   return false}
 
 /* ---------- impostazioni in tre gruppi ---------- */
-const LG={account:['Account',['me','users']],storage:['Storage',['bkp','imp','exp','arc']],setup:['Setup',['acc','gia','cat','per','met','bud','rul','tag','dtab','chk','set']]};
-Object.assign(LT,{me:['Profilo','',''],users:['Utenti e permessi','',''],bkp:['Backup su Drive','',''],imp:['Importa','',''],exp:['Esporta','',''],gia:['Giacenze','conguaglio','Nuovo'],set:['Pagine','',''],rul:['Regole','regola','Nuova'],tag:['Etichette','',''],dtab:['Detrazioni','',''],chk:['Correzioni','','']});
-const ltOK=k=>isOwn()?!!LT[k]&&k!=='dati':ROLE==='collab'?['me','bkp','exp','set','dtab'].includes(k):k==='me';
+const LG={account:['Account',['me','users']],storage:['Storage',['bkp','imp','exp','arc']],setup:['Setup',['acc','gia','cat','per','met','bud','rul','tag','dtab','chk','dup','set']]};
+Object.assign(LT,{me:['Profilo','',''],users:['Utenti e permessi','',''],bkp:['Backup su Drive','',''],imp:['Importa','',''],exp:['Esporta','',''],gia:['Giacenze','conguaglio','Nuovo'],set:['Pagine','',''],rul:['Regole','regola','Nuova'],tag:['Etichette','',''],dtab:['Detrazioni','',''],dup:['Doppioni','',''],chk:['Correzioni','','']});
+const ltOK=k=>isOwn()?!!LT[k]&&k!=='dati':ROLE==='collab'?['me','bkp','exp','set','dtab','dup'].includes(k):k==='me';
 const lgOf=k=>Object.keys(LG).find(g=>LG[g][1].includes(k))||'setup';
 function impTab(){return `<div class="grid"><div class="p e"><h3>Importa</h3><p class="mut sm" style="margin-bottom:12px">Un backup .json o .json.gz di questa app, il <b>database di Expense Manager</b> (.db, anche dentro uno .zip), oppure un file .csv: l’esportazione di Expense Manager, l’estratto conto della banca, o il CSV di questa app. Dal telefono puoi sceglierlo anche da Google Drive. Prima di importare vedi un’anteprima.</p>
   <label class="btn" for="imfile" style="display:inline-grid;place-items:center;margin:0;color:var(--ink)">Scegli un file…</label><input type="file" id="imfile" style="position:absolute;opacity:0;width:1px;height:1px">${impPanel()}</div>
@@ -668,7 +668,7 @@ function repData0(){const SA=repAccs(),R=repSet(),all=st.per==='all',per=all?'y'
       if(R.cum&&!all&&p===P[0]){/* non prolungare la linea cumulata oltre oggi */const t=today();if(p.r[0]<=t&&p.r[1]>=t){const ti=idx(t,p);for(let i=ti+1;i<nb;i++)v[i]=null}}
       return v.map(x=>x==null?null:Math.round(x*100)/100)});
     return{P,labels,ser,cols:null,keys:labels.map((_,i)=>i)}}
-  const keyOf=(t,L)=>R.g==='cat'?L.cat||'_':R.g==='sub'?(L.cat||'_')+'|'+(L.sub||''):R.g==='who'?t.who||'_':R.g==='met'?L.met||'_':t.acc||'_';
+  const keyOf=(t,L)=>R.g==='cat'?L.cat||'_':R.g==='sub'?(L.cat||'_')+'|'+(L.sub||''):R.g==='who'?L.who||t.who||'_':R.g==='met'?L.met||'_':t.acc||'_';
   const maps=P.map(p=>{const m={};for(const t of Object.values(S.tx)){if(!inR(t,p.r)||t.type==='tr'||(SA&&!SA.has(t.acc)))continue;for(const L of lines(t)){const v=val(t,L);if(!v)continue;const ks=R.g==='tag'?(tagsOf(t).length?tagsOf(t):['_']):[keyOf(t,L)];for(const k of ks)m[k]=(m[k]||0)+v}}return m});
   let keys=[...new Set(maps.flatMap(m=>Object.keys(m)))].sort((a,b)=>Math.abs(maps[0][b]||0)-Math.abs(maps[0][a]||0)||Math.abs((maps[1]||{})[b]||0)-Math.abs((maps[1]||{})[a]||0));
   const nameOf=k=>{if(R.g==='tag')return k==='_'?'Senza etichetta':'#'+k;if(R.g==='cat')return k==='_'?'Senza categoria':nm('cat',k,'Categoria eliminata');if(R.g==='sub'){const[c,s]=k.split('|');return(c==='_'?'Senza categoria':nm('cat',c,'?'))+(s?' › '+s:'')}
@@ -1402,7 +1402,7 @@ function vLists(){if(st.lt==='dati')st.lt='imp';if(!ltOK(st.lt))st.lt=Object.val
    <div class="p w"><div class="ph"><h3>Debiti e prestiti</h3><button class="btn" data-new="acc" data-kind="mort">+ Mutuo o prestito</button></div>${liabs().map(([id,a])=>{const x=loanState(id);return row(id,a,esc(LIAB[a.kind]+' · '+x.n+(x.tot?' / '+x.tot:'')+' rate'),`<span class="num out">−${esc(eur(x.res))}</span>`)}).join('')||'<p class="mut sm" style="margin:0">Mutui, prestiti e debiti: il residuo scende a ogni rata collegata.</p>'}</div></div>`;
   else if(k==='cat')body=`<div class="grid">${['out','in'].map(kk=>`<div class="p"><div class="ph"><h3>${kk==='out'?'Uscite':'Entrate'}</h3><button class="btn" data-new="cat" data-kind="${kk}">+ Aggiungi</button></div>${cats(kk).map(([id,c])=>row(id,c,c.subs&&c.subs.length?esc(c.subs.join(', ')):'')).join('')||'<div class="empty">Nessuna categoria.</div>'}</div>`).join('')}</div>`;
   else if(k==='bud')body=`<div class="p w"><a class="btn pri" href="#budget" style="display:inline-grid;place-items:center;margin-bottom:8px">Apri la tabella dei budget</a>${Object.entries(S.bud).sort((a,b)=>(a[1].kind==='in'?1:0)-(b[1].kind==='in'?1:0)||budName(a[1]).localeCompare(budName(b[1]),'it')).map(([id,b])=>`<div class="row"><span class="av" style="--c:${b.cat?col(S.cat[b.cat]&&S.cat[b.cat].color):b.kind==='in'?'var(--in)':'var(--acc)'}">${esc(ini(budName(b)))}</span><div class="g"><div class="t">${esc(budName(b))}</div><div class="meta">${esc(budScope(b))}</div></div><button class="ibtn" data-edit="bud" data-id="${esc(id)}" aria-label="Modifica">${PEN}</button></div>`).join('')||'<div class="empty">Nessun budget. Esempi: 600 € al mese per Alimentari, sempre; 3.000 € per le vacanze solo a luglio e agosto 2026.</div>'}</div>`;
-  else if(k==='me')body=meTab();else if(k==='users')body=usersTab();else if(k==='imp')body=impTab();else if(k==='exp')body=expTab();else if(k==='bkp')body=bkpTab();else if(k==='gia')body=giaTab();else if(k==='rul')body=rulTab();else if(k==='tag')body=tagTab();else if(k==='chk')body=chkTab();else if(k==='dtab')body=dtabTab();
+  else if(k==='me')body=meTab();else if(k==='users')body=usersTab();else if(k==='imp')body=impTab();else if(k==='exp')body=expTab();else if(k==='bkp')body=bkpTab();else if(k==='gia')body=giaTab();else if(k==='rul')body=rulTab();else if(k==='tag')body=tagTab();else if(k==='chk')body=chkTab();else if(k==='dtab')body=dtabTab();else if(k==='dup')body=dupTab();
   else if(k==='dati')body=dataTab();
   else if(k==='arc')body=`<div class="arcs">${arcTab()}</div>`;
   else if(k==='set')body=setTab();
@@ -1719,7 +1719,7 @@ async function saveFile(filename,data){try{const f=new File([data],filename,{typ
   const u=URL.createObjectURL(f),el=document.createElement('a');el.href=u;el.download=filename;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('File scaricato: '+filename)}
   catch(e){toast('Download non riuscito.')}}
 function csvAll(list){const rows=[['Data','Tipo','Importo','Conto','A conto','Categoria','Sottocategoria','Persona','Metodo','Nota','Veicolo','Km','Quantità','ID movimento']];
-  for(const[id,t,L]of list){const sp=Array.isArray(t.parts)&&t.parts.length>1;rows.push([t.date,{in:'Entrata',out:'Uscita',tr:'Trasferimento'}[t.type]||'',String(L.amount).replace('.',','),accName(t.acc),t.to?accName(t.to):'',t.type==='tr'?'':nm('cat',L.cat,''),L.sub||'',nm('per',t.who,''),nm('met',L.met,''),[t.note,L.note].filter(Boolean).join(' – '),t.v?nm('veh',t.v.id,''):'',t.v&&t.v.odo?String(t.v.odo):'',t.v&&t.v.q?String(t.v.q).replace('.',','):'',sp?id:''])}
+  for(const[id,t,L]of list){const sp=Array.isArray(t.parts)&&t.parts.length>1;rows.push([t.date,{in:'Entrata',out:'Uscita',tr:'Trasferimento'}[t.type]||'',String(L.amount).replace('.',','),accName(t.acc),t.to?accName(t.to):'',t.type==='tr'?'':nm('cat',L.cat,''),L.sub||'',nm('per',L.who||t.who,''),nm('met',L.met,''),[t.note,L.note].filter(Boolean).join(' – '),t.v?nm('veh',t.v.id,''):'',t.v&&t.v.odo?String(t.v.odo):'',t.v&&t.v.q?String(t.v.q).replace('.',','):'',sp?id:''])}
   return rows.map(r=>r.map(c=>{c=String(c??'');return /[;"\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(';')).join('\r\n')}
 function parseCSV(txt){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/).find(l=>l.trim())||'';const cnt=ch=>{let n=0,q=false;for(const c of first){if(c==='"')q=!q;else if(c===ch&&!q)n++}return n};
   const sep=[';',',','\t'].sort((a,b)=>cnt(b)-cnt(a))[0];const rows=[];let row=[],f='',q=false;
@@ -1856,7 +1856,7 @@ function partsHtml(){const d=draft,cl=cats(d.type),ml=metL(d.type);
     return `<div class="part"><div class="ph2"><b>Riga ${i+1}</b>${d.parts.length>2?`<button type="button" class="ibtn" data-prm="${i}" aria-label="Rimuovi riga ${i+1}">✕</button>`:''}</div>
     <div class="two"><div><label for="p_a_${i}">Importo (€)</label><input id="p_a_${i}" inputmode="decimal" value="${esc(fi(p.amount))}" placeholder="0,00"></div><div><label for="p_m_${i}">Metodo</label><select id="p_m_${i}"><option value="">—</option>${opts(ml,p.met)}</select></div></div>
     <div class="two"><div><label for="p_c_${i}">Categoria</label><select id="p_c_${i}">${opts(cl.map(([id,c])=>[id,c.name]),cs)}</select></div><div><label for="p_s_${i}">Sottocategoria</label><select id="p_s_${i}"><option value="">—</option>${opts(sb.map(s=>[s,s]),p.sub)}</select></div></div>
-    <label for="p_n_${i}">Descrizione</label><input id="p_n_${i}" value="${esc(p.note||'')}" maxlength="120" placeholder="es. detersivi, cancelleria…"></div>`}).join('')}
+    <div class="two"><div><label for="p_n_${i}">Descrizione</label><input id="p_n_${i}" value="${esc(p.note||'')}" maxlength="120" placeholder="es. detersivi, cancelleria…"></div><div><label for="p_w_${i}">Persona</label><select id="p_w_${i}"><option value="">come il movimento</option>${opts(byName(S.per).map(([id,x])=>[id,x.name]),p.who||'')}</select></div></div></div>`}).join('')}
   <div class="acts" style="margin-top:10px"><button type="button" class="btn" id="p_add">+ Aggiungi riga</button><button type="button" class="btn" id="p_fill">Metti il resto nell’ultima riga</button></div><p class="sm" id="p_sum" style="margin:8px 0 0"></p></div>`}
 function updSum(){const e=$('#p_sum');if(!e||!draft||!draft.parts)return;let s=0;draft.parts.forEach((p,i)=>{const x=num(($('#p_a_'+i)||{}).value);if(x>0)s+=x});
   const tot=num(($('#f_am')||{}).value),diff=tot>0?Math.round((tot-s)*100)/100:0;
@@ -2252,7 +2252,7 @@ function qParse(src){const T=qLex(src);let p=0;const pk=()=>T[p],nx=()=>T[p++],i
 function qGet(f,r){const t=r.t,L=r.L;switch(f){
   case'data':return t.date||'';case'anno':return+(t.date||'').slice(0,4);case'mese':return+(t.date||'').slice(5,7);case'giorno':return+(t.date||'').slice(8,10);
   case'importo':return L.amount;case'totale':return+t.amount||0;case'tipo':return TYPEN[t.type]||'';case'conto':return nm('acc',t.acc,'');case'a_conto':return t.to?nm('acc',t.to,''):'';
-  case'categoria':return t.type==='tr'?'':nm('cat',L.cat,'');case'sottocategoria':return L.sub||'';case'metodo':return nm('met',L.met,'');case'persona':return nm('per',t.who,'');
+  case'categoria':return t.type==='tr'?'':nm('cat',L.cat,'');case'sottocategoria':return L.sub||'';case'metodo':return nm('met',L.met,'');case'persona':return nm('per',L.who||t.who,'');
   case'nota':return r._note!==undefined?r._note:[t.note,L.note].filter(Boolean).join(' – ');case'veicolo':return t.v&&!(t.v.pi!=null&&t.v.pi!==r.i)?nm('veh',t.v.id,''):'';
   case'km':return t.v&&t.v.odo?+t.v.odo:'';case'litri':return t.v&&t.v.q?+t.v.q:'';case'ricorrente':return!!t.rec;case'suddivisa':return Array.isArray(t.parts)&&t.parts.length>1;case'etichette':return tagsOf(t).join(', ');case'id':return r.id}return qGetX(f,r)}
 const DOWN=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'],DETQ={san:'sanitaria',vet:'veterinaria',sport:'sport',scuola:'istruzione',altro:'altro',casa:'casa',acq:'agenzia',mut:'mutuo'},DSUBQ={farm:'farmaci',prest:'prestazioni',ssn:'ssn',not:'notaio',ist:'istruttoria',per:'perizia',sost:'imposta sostitutiva',ipo:'ipoteca',alt:'altro'};
@@ -2310,7 +2310,7 @@ function qRun(s){const rows=[];for(const[id,t]of txs())lines(t).forEach((L,i)=>{
 /* --- applicazione delle modifiche --- */
 const QEDIT=new Set(['categoria','sottocategoria','metodo','persona','conto','nota','data','importo','veicolo','km']);
 function txView(t){const sp=Array.isArray(t.parts)&&t.parts.length>1,ls=lines(t);const u=a=>[...new Set(a.filter(Boolean))].join(', ');
-  return{data:t.date,importo:eur(t.amount),categoria:t.type==='tr'?'':u(ls.map(L=>nm('cat',L.cat,'—'))),sottocategoria:u(ls.map(L=>L.sub)),metodo:u(ls.map(L=>nm('met',L.met,''))),persona:nm('per',t.who,''),conto:nm('acc',t.acc,''),nota:[t.note,...(sp?t.parts.map(q=>q.note):[])].filter(Boolean).join(' / '),veicolo:t.v?nm('veh',t.v.id,''):'',km:t.v&&t.v.odo?String(t.v.odo):''}}
+  return{data:t.date,importo:eur(t.amount),categoria:t.type==='tr'?'':u(ls.map(L=>nm('cat',L.cat,'—'))),sottocategoria:u(ls.map(L=>L.sub)),metodo:u(ls.map(L=>nm('met',L.met,''))),persona:u(ls.map(L=>nm('per',L.who||t.who,''))),conto:nm('acc',t.acc,''),nota:[t.note,...(sp?t.parts.map(q=>q.note):[])].filter(Boolean).join(' / '),veicolo:t.v?nm('veh',t.v.id,''):'',km:t.v&&t.v.odo?String(t.v.odo):''}}
 function planUpdate(rows,asg){const by=new Map(),errs=new Set(),changes=[],subAdd={};for(const r of rows){if(!by.has(r.id))by.set(r.id,{t:r.t,rows:[]});by.get(r.id).rows.push(r)}
   const findN=(k,v,kind)=>{const e=Object.entries(S[k]).find(([,o])=>norm(o.name)===norm(v)&&(!kind||o.kind===kind));return e&&e[0]};
   for(const[id,{t,rows:rs}]of by){const d=JSON.parse(JSON.stringify(t)),sp=Array.isArray(d.parts)&&d.parts.length>1,idx=[...new Set(rs.map(r=>r.i))];let bad=false;
@@ -2638,6 +2638,82 @@ function dtabTab(){const cy=+today().slice(0,4),Y=+(st.dty||cy),U=DTT(),C=detCas
    <p class="sm mut" style="margin:8px 0 0">Valori di base aggiornati alla legge di bilancio 2026. Controllali ogni anno con le istruzioni del 730 o con il CAF.</p></div></div>`}
 async function dttSave(fn){const U=JSON.parse(JSON.stringify(DTT()));U.y=U.y||{};U.cases=U.cases||{};fn(U);for(const yy of Object.keys(U.y)){for(const k of Object.keys(U.y[yy]))if(!Object.keys(U.y[yy][k]).length)delete U.y[yy][k];if(!Object.keys(U.y[yy]).length)delete U.y[yy]}return put('cfg','dett',U)}
 
+/* ---------- doppioni e accorpamento ---------- */
+const DUPDEF={mode:'dup',per:365,days:3,amt:'0',acc:true,sim:'0.7',type:'all'};
+function dupPar(){let p={};try{p=JSON.parse(localStorage.getItem('famconti_dup')||'{}')}catch(e){}return{...DUPDEF,...p}}
+function dupSave(p){try{localStorage.setItem('famconti_dup',JSON.stringify(p))}catch(e){}}
+/* somiglianza tra due testi (0-1): coppie di lettere in comune; due testi vuoti sono uguali */
+function txtSim(a,b){a=norm(a||'').replace(/[^a-z0-9]+/g,' ').trim();b=norm(b||'').replace(/[^a-z0-9]+/g,' ').trim();if(!a&&!b)return 1;if(!a||!b)return .4;if(a===b)return 1;if(a.includes(b)||b.includes(a))return .9;
+  const bg=x=>{const m=new Map();for(let i=0;i<x.length-1;i++){const k=x.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return m},A=bg(a),B=bg(b);let n=0;for(const[k,v]of A)n+=Math.min(v,B.get(k)||0);return 2*n/((a.length-1)+(b.length-1)||1)}
+const dupIgn=()=>(S.cfg&&S.cfg.dupign&&S.cfg.dupign.p)||{};
+const pairK=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+const txLinked=id=>{const t=S.tx[id];return!!(t&&((t.links||[]).length||Object.values(S.tx).some(x=>(x.links||[]).some(l=>l.t===id))))};
+/* differenze leggibili tra due movimenti */
+function txDiff(a,b){const d=[],la=lines(a),lb=lines(b),u=(L,f)=>[...new Set(L.map(x=>x[f]||''))].sort().join(',');
+  if(Math.abs((+a.amount||0)-(+b.amount||0))>.004)d.push('importo');if(a.date!==b.date)d.push(Math.abs(dayDiff(a.date,b.date))+' giorni di distanza');
+  if(a.acc!==b.acc)d.push('conto');if(u(la,'cat')!==u(lb,'cat')||u(la,'sub')!==u(lb,'sub'))d.push('classificazione');if(u(la,'met')!==u(lb,'met'))d.push('metodo');if(u(la,'who')!==u(lb,'who'))d.push('persona');
+  if(norm(txNote(a))!==norm(txNote(b)))d.push('descrizione');return d}
+/* motivo per cui non si possono accorpare (vuoto = si può) */
+function mergeBlock(ids){const T=ids.map(id=>S.tx[id]);if(T.some(t=>!t))return'Movimento non trovato.';if(T.some(t=>t.type==='tr'))return'I trasferimenti non si accorpano.';
+  if(new Set(T.map(t=>t.type)).size>1)return'Un’entrata e un’uscita non si accorpano.';if(new Set(T.map(t=>t.acc)).size>1)return'Sono su conti diversi.';if(new Set(T.map(t=>t.date)).size>1)return'Hanno date diverse: si accorpano solo movimenti dello stesso giorno.';
+  if(T.some(t=>t.loan))return'Uno è una rata di mutuo o prestito.';if(ids.some(txLinked))return'Uno è collegato ad altri movimenti: scollegalo prima.';if(T.filter(t=>t.v).length>1)return'Più di uno è una spesa del veicolo.';
+  if(T.filter(t=>t.det).length>1&&new Set(T.filter(t=>t.det).map(t=>JSON.stringify(t.det))).size>1)return'Hanno detrazioni diverse.';if(ids.some(id=>arcOf[id]))return'Uno è in un archivio.';return''}
+async function mergeTx(ids){const why=mergeBlock(ids);if(why)return toast(why);if(!canW())return deny();
+  const T=ids.map(id=>[id,S.tx[id]]).sort((a,b)=>(a[1].rec?-1:0)-(b[1].rec?-1:0)||(+a[1].ts||0)-(+b[1].ts||0)),[bid,b0]=T[0],orig=T.map(([id,t])=>[id,JSON.parse(JSON.stringify(t))]);
+  const parts=[];let vpi=null,vtx=null;
+  for(const[,t]of T){const ls=lines(t),mainNote=t.note||'';if(t.v){vtx=t;vpi=parts.length+(t.v.pi!=null?t.v.pi:0)}
+    for(const L of ls)parts.push({amount:Math.round(L.amount*100)/100,cat:L.cat||'',sub:L.sub||'',met:L.met||'',note:[ls.length>1?'':mainNote,L.note].filter(Boolean).join(' – ').slice(0,120)||mainNote.slice(0,120),...(L.who?{who:L.who}:{})})}
+  const big=parts.reduce((m,p)=>p.amount>m.amount?p:m,parts[0]),o=JSON.parse(JSON.stringify(b0));
+  Object.assign(o,{amount:Math.round(parts.reduce((s2,p)=>s2+p.amount,0)*100)/100,parts,cat:big.cat,sub:big.sub,met:big.met,who:big.who||b0.who||''});
+  const notes=[...new Set(T.map(([,t])=>t.note).filter(Boolean))];o.note=notes.length===1?notes[0]:(b0.note||notes[0]||'');
+  const tags=[...new Set(T.flatMap(([,t])=>t.tags||[]))];if(tags.length)o.tags=tags;
+  if(vtx){o.v={...vtx.v,pi:vpi}}const dt=T.map(([,t])=>t.det).find(Boolean);if(dt)o.det=dt;const bl=T.map(([,t])=>t.bill).find(Boolean);if(bl)o.bill=bl;
+  o.ts=Date.now();await put('tx',bid,o);for(const[id]of T.slice(1))await del('tx',id);
+  st.dupR=null;render();toast(`${T.length} movimenti accorpati in uno suddiviso.`,async()=>{for(const[id,t]of orig)await put('tx',id,t);toast('Accorpamento annullato.');render()})}
+async function dupDelete(id){const t=S.tx[id];if(!t)return;if(!canW())return deny();if(!confirm(`Eliminare il movimento del ${fmtY(t.date)} da ${eur(t.amount)}?`))return;const bak=JSON.parse(JSON.stringify(t));
+  await del('tx',id);st.dupR=null;render();toast('Movimento eliminato.',async()=>{await put('tx',id,bak);toast('Ripristinato.');render()})}
+/* ricerca: coppie di doppioni, oppure gruppi dello stesso giorno da accorpare */
+function dupRun(p){const r=p.per?[ymd(addD(new Date(),-p.per)),'9999-12-31']:null,ign=dupIgn(),tol=p.amt==='any'?Infinity:+p.amt,ms=p.sim==='off'?0:+p.sim,acc=p.mode==='merge'?true:p.acc,days=p.mode==='merge'?0:+p.days;
+  const L=txs().filter(([,t])=>t.date&&(!r||t.date>=r[0])&&(p.type==='all'||t.type===p.type)&&(p.mode!=='merge'||t.type!=='tr')).sort((a,b)=>a[1].date<b[1].date?-1:a[1].date>b[1].date?1:0);
+  const pairs=[];for(let i=0;i<L.length;i++){const[ia,a]=L[i];for(let j=i+1;j<L.length;j++){const[ib,b]=L[j];const dd=dayDiff(a.date,b.date);if(dd>days)break;
+    if(a.type!==b.type)continue;if(acc&&a.acc!==b.acc)continue;if(a.type==='tr'&&(a.to!==b.to))continue;if(ign[pairK(ia,ib)])continue;
+    const A=+a.amount||0,B=+b.amount||0;if(tol!==Infinity&&Math.abs(A-B)>Math.max(.004,Math.max(A,B)*tol/100))continue;
+    const sm=txtSim(txNote(a),txNote(b));if(sm<ms)continue;const diff=txDiff(a,b);
+    if(p.mode==='merge'&&!diff.some(x=>['classificazione','metodo','persona','descrizione','importo'].includes(x)))continue;
+    const score=Math.round((sm*.5+(A&&B?Math.min(A,B)/Math.max(A,B):0)*.3+(1-dd/(days+1))*.2)*100);pairs.push({a:ia,b:ib,sm,score,diff})}}
+  pairs.sort((x,y)=>y.score-x.score);if(p.mode!=='merge')return{pairs:pairs.slice(0,200),n:pairs.length};
+  /* gruppi: movimenti collegati da almeno una coppia */
+  const par={},f=x=>par[x]===x?x:(par[x]=f(par[x]));for(const q of pairs){par[q.a]=par[q.a]||q.a;par[q.b]=par[q.b]||q.b;par[f(q.a)]=f(q.b)}
+  const G={};for(const id of Object.keys(par)){(G[f(id)]=G[f(id)]||[]).push(id)}
+  const groups=Object.values(G).map(ids=>ids.sort((x,y)=>(+S.tx[x].ts||0)-(+S.tx[y].ts||0))).sort((x,y)=>S.tx[y[0]].date<S.tx[x[0]].date?-1:1);return{groups:groups.slice(0,150),n:groups.length}}
+function dupTxBox(id,sel){const t=S.tx[id];if(!t)return'';const ls=lines(t);
+  return `<div class="dupb">${sel!=null?`<label class="ck" style="margin:0 0 4px"><input type="checkbox" data-mgsel="${esc(id)}" ${sel?'checked':''}><span>Includi</span></label>`:''}<div><b class="num ${cls(t)}">${sgn(t)}${esc(eur(t.amount))}</b> · ${esc(fmtY(t.date))} · ${esc(accName(t.acc))}</div>
+   <div class="sm">${esc(t.note||'(senza descrizione)')}</div><div class="sm mut">${ls.map(L=>esc([t.type==='tr'?'Trasferimento':nm('cat',L.cat,'—')+(L.sub?' › '+L.sub:''),nm('met',L.met,''),nm('per',L.who||t.who,'')].filter(Boolean).join(' · '))+(ls.length>1?' ('+esc(eur(L.amount))+')':'')).join('<br>')}</div>
+   <div class="acts" style="margin-top:6px"><button class="blnk" data-edit-tx="${esc(id)}">Apri</button>${canW()?`<button class="blnk" data-dupdel="${esc(id)}" style="color:var(--out)">Elimina</button>`:''}</div></div>`}
+function dupTab(){const p=st.dupP||(st.dupP=dupPar()),R=st.dupR,M=p.mode==='merge';
+  const ctl=`<div class="p w"><h3>${M?'Movimenti da accorpare':'Movimenti doppi o simili'}</h3>
+   <div class="seg" role="group" style="margin:0 0 10px">${[['dup','Cerca doppioni'],['merge','Accorpa movimenti']].map(([k,l])=>`<button type="button" data-dupm="${k}" aria-pressed="${p.mode===k}">${l}</button>`).join('')}</div>
+   <p class="mut sm" style="margin:0 0 10px">${M?'Trova movimenti dello stesso giorno e dello stesso conto, con descrizione simile ma diversi per metodo, persona, classificazione o importo (es. una spesa pagata in parte con il bancomat e in parte in contanti). Li puoi riunire in un solo movimento suddiviso: ogni riga conserva il suo importo, categoria, metodo e persona.':'Trova movimenti probabilmente inseriti due volte: importo uguale o simile, date vicine, descrizione simile. Per ogni coppia puoi eliminarne uno, accorparli (se sono dello stesso giorno) o segnarli come “non doppioni”.'}</p>
+   <div class="ctl cbx" style="margin:0">
+    <label class="cbl"><span>Periodo</span><select id="du_per">${opts([['90','Ultimi 3 mesi'],['365','Ultimi 12 mesi'],['730','Ultimi 2 anni'],['0','Tutto']],String(p.per))}</select></label>
+    ${M?'':`<label class="cbl"><span>Distanza massima</span><select id="du_days">${opts([['0','stesso giorno'],['1','1 giorno'],['2','2 giorni'],['3','3 giorni'],['5','5 giorni'],['7','7 giorni'],['15','15 giorni']],String(p.days))}</select></label>`}
+    <label class="cbl"><span>Importo</span><select id="du_amt">${opts([['0','uguale'],['1','differenza fino all’1%'],['5','fino al 5%'],['10','fino al 10%'],['any','qualsiasi']],String(M&&p.amt==='0'?'any':p.amt))}</select></label>
+    <label class="cbl"><span>Descrizione</span><select id="du_sim">${opts([['off','non considerarla'],['0.5','abbastanza simile (50%)'],['0.7','simile (70%)'],['0.9','quasi uguale (90%)'],['1','identica']],String(p.sim))}</select></label>
+    <label class="cbl"><span>Tipo</span><select id="du_type">${opts([['all','Tutti'],['out','Uscite'],['in','Entrate'],...(M?[]:[['tr','Trasferimenti']])],p.type)}</select></label>
+    ${M?'':`<label class="ck" style="margin:0"><input type="checkbox" id="du_acc" ${p.acc?'checked':''}><span>Solo sullo stesso conto</span></label>`}
+    <button class="btn pri" id="du_go">Cerca</button></div></div>`;
+  if(!R)return `<div class="grid">${ctl}</div>`;
+  if(!M){const P=R.pairs;return `<div class="grid">${ctl}<div class="p w"><div class="ph"><h3>Possibili doppioni (${R.n})</h3>${R.n>P.length?`<span class="mut sm">i primi ${P.length}</span>`:''}</div>
+    ${P.map(q=>{const a=S.tx[q.a],b=S.tx[q.b];if(!a||!b)return'';const mb=mergeBlock([q.a,q.b]);
+      return `<div class="dupp"><div class="ph2"><b>Somiglianza ${q.score}%</b><span class="sm mut">${q.diff.length?'diversi per: '+esc(q.diff.join(', ')):'identici'}</span></div><div class="dupg">${dupTxBox(q.a)}${dupTxBox(q.b)}</div>
+       ${canW()?`<div class="acts" style="margin-top:6px">${mb?'':`<button class="btn" data-dupmg="${esc(q.a)}|${esc(q.b)}">Accorpa in un movimento suddiviso</button>`}<button class="btn" data-dupign="${esc(q.a)}|${esc(q.b)}">Non è un doppione</button></div>`:''}</div>`}).join('')||'<div class="empty">Nessun possibile doppione con questi criteri.</div>'}</div></div>`}
+  const G=R.groups,sel=st.mgSel||(st.mgSel={});
+  return `<div class="grid">${ctl}<div class="p w"><div class="ph"><h3>Gruppi da accorpare (${R.n})</h3></div>
+   ${G.map((ids,gi)=>{const on=ids.filter(id=>sel[id]!==false),mb=on.length>1?mergeBlock(on):'Seleziona almeno due movimenti.',tot=on.reduce((s2,id)=>s2+(+S.tx[id].amount||0),0);
+     return `<div class="dupp"><div class="ph2"><b>${esc(fmtY(S.tx[ids[0]].date))} · ${esc(accName(S.tx[ids[0]].acc))}</b><span class="sm mut">${ids.length} movimenti</span></div><div class="dupg">${ids.map(id=>dupTxBox(id,sel[id]!==false)).join('')}</div>
+      ${canW()?`<div class="acts" style="margin-top:6px">${mb?`<span class="sm" style="color:#b45309">${esc(mb)}</span>`:`<button class="btn pri" data-mgg="${gi}">Accorpa ${on.length} movimenti (${esc(eur(tot))})</button>`}${ids.length===2?`<button class="btn" data-dupign="${esc(ids[0])}|${esc(ids[1])}">Lascia separati</button>`:''}</div>`:''}</div>`}).join('')||'<div class="empty">Nessun gruppo da accorpare con questi criteri.</div>'}</div>
+   <p class="sm mut" style="margin:0;grid-column:1/-1">Il movimento accorpato tiene la data, il conto e la descrizione del primo inserito; le descrizioni diverse restano nelle singole righe. Dopo l’accorpamento puoi annullare per qualche secondo.</p></div>`}
+
 /* ---------- forms ---------- */
 let draft=null,lastV='',backPend=false,pushAfter=false,hashAfter='',SCR={};try{SCR=JSON.parse(sessionStorage.getItem('famconti_scr')||'{}')}catch(x){}
 if(history.state&&history.state.sheet)history.replaceState(null,'');
@@ -2676,7 +2752,7 @@ function txForm(){
 function readTx(){const d=draft,v=s=>{const e=$(s);return e?e.value:undefined};readDet(d);if($('#f_tg'))d.tags=parseTags($('#f_tg').value);if($('#f_ln')){const l=$('#f_ln').value;d.loan=l?{id:l,...(d.loan&&d.loan.id===l?d.loan:{}),...($('#f_lx')?{x:$('#f_lx').checked||undefined}:{}),...($('#f_lc')?{cap:$('#f_lc').value.trim()?num($('#f_lc').value):undefined}:{})}:null;if(d.loan){if(!d.loan.x)delete d.loan.x;if(d.loan.cap==null||isNaN(d.loan.cap))delete d.loan.cap}}
   d.amount=num(v('#f_am'));if(!$('#f_dt').disabled)d.date=v('#f_dt');d.acc=v('#f_ac');
   if(d.type==='tr')d.to=v('#f_to');else if(!d.split){d.cat=v('#f_ct')||'';d.sub=v('#f_sb')||''}
-  if(d.split&&d.parts)d.parts=d.parts.map((p,i)=>({amount:v('#p_a_'+i)??p.amount,cat:v('#p_c_'+i)??p.cat,sub:v('#p_s_'+i)??p.sub,met:v('#p_m_'+i)??p.met,note:(v('#p_n_'+i)??p.note??'').trim()}));
+  if(d.split&&d.parts)d.parts=d.parts.map((p,i)=>({amount:v('#p_a_'+i)??p.amount,cat:v('#p_c_'+i)??p.cat,sub:v('#p_s_'+i)??p.sub,met:v('#p_m_'+i)??p.met,note:(v('#p_n_'+i)??p.note??'').trim(),who:v('#p_w_'+i)??p.who??''}));
   d.who=v('#f_wh')||'';if(!d.split||d.type==='tr')d.met=v('#f_me')||'';d.note=(v('#f_nt')||'').trim();if($('#f_vh'))d.vid=v('#f_vh');
   if($('#f_rp')&&!$('#f_rp').disabled)d.freq=v('#f_rp');if($('#f_en'))d.end=v('#f_en');if($('#f_pa'))d.paused=$('#f_pa').checked}
 const getL=()=>{try{return JSON.parse(localStorage.getItem('famconti_last')||'{}')}catch(x){return{}}};
@@ -2684,7 +2760,7 @@ function newTx(mode,day){if(!accs().length){toast('Prima crea almeno un conto.')
   const L=getL(),acc=st.f.acc||(S.acc[L.acc]?L.acc:accs()[0][0]);
   draft={mode,type:'out',amount:'',date:day||today(),acc,cat:L.out||'',sub:'',who:S.per[L.who]?L.who:'',met:S.met[L.met]?L.met:'',note:'',freq:mode==='rec'?'m':''};openSheet(txForm())}
 async function saveTx(){readTx();const d=draft,e=$('#f_err');let ps=null;
-  if(d.split&&d.type!=='tr'){ps=d.parts.map(p=>({amount:num(p.amount),cat:p.cat||'',sub:p.sub||'',met:p.met||'',note:p.note||''}));
+  if(d.split&&d.type!=='tr'){ps=d.parts.map(p=>({amount:num(p.amount),cat:p.cat||'',sub:p.sub||'',met:p.met||'',note:p.note||'',...(p.who?{who:p.who}:{})}));
     if(ps.some(p=>!(p.amount>0)))return e.textContent='Ogni riga deve avere un importo maggiore di zero.';
     const sum=Math.round(ps.reduce((a,p)=>a+p.amount,0)*100)/100;if(!(d.amount>0))d.amount=sum;
     if(Math.abs(sum-d.amount)>0.004)return e.textContent=`La somma delle righe (${eur(sum)}) è diversa dal totale (${eur(d.amount)}).`}
@@ -2740,7 +2816,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='rs_open'){st.rsug=ruleSuggest().map(x=>({...x,on:x.pur>=0.9}));return render()}if(b.id==='rs_x'){st.rsug=null;return render()}if(b.id==='rs_all'){const any=st.rsug.some(x=>!x.on);st.rsug.forEach(x=>x.on=any);return render()}if(b.id==='rs_go')return rsCreate();
   if(ds.newLav!=null)return openLav(null);if(ds.editLav)return openLav(ds.editLav);
   if(b.id==='sts_open'){st.sts={p:(byName(S.per)[0]||[''])[0]};return render()}if(b.id==='sts_x'){st.sts=null;return render()}if(b.id==='sts_go')return stsApply();
-  if(b.id==='dtab_go'){st.dty=st.dy||+today().slice(0,4);st.lt='dtab';location.hash='#elenchi';return render()}if(ds.dtr){const Y=String(+(st.dty||+today().slice(0,4)));dttSave(U=>{if(U.y[Y])delete U.y[Y][ds.dtr]});return}if(ds.dtdel){if(!confirm('Eliminare la casistica?'))return;dttSave(U=>{delete U.cases[ds.dtdel];for(const yy of Object.keys(U.y))delete U.y[yy][ds.dtdel]});return}if(b.id==='dtn_add'){const n=$('#dtn_n').value.trim();if(!n)return toast('Scrivi un nome.');const k='c_'+nid().slice(0,8);dttSave(U=>{U.cases[k]={n:n.slice(0,70),g:$('#dtn_g').value,kind:$('#dtn_k').value}});toast('Casistica aggiunta.');return}if(b.id==='dt_rst'){st.dp='*';st.db='*';st.dk='';st.dd='';st.dw=false;return render()}if(b.id==='dt_wx'){st.dw=false;st.dsel={};return render()}if(ds.dtw!=null){detWGo();return}if(b.id==='dprop_open'){st.dprop=dpropCands();return render()}if(b.id==='dprop_x'){st.dprop=null;return render()}if(b.id==='dprop_go')return dpropApply();
+  if(b.id==='du_go'){const p=st.dupP||(st.dupP=dupPar());st.mgSel={};st.dupR=dupRun(p);return render()}if(ds.dupm){const p=st.dupP||(st.dupP=dupPar());p.mode=ds.dupm;if(p.mode==='merge'&&p.amt==='0')p.amt='any';if(p.mode==='dup'&&p.amt==='any')p.amt='0';dupSave(p);st.dupR=null;return render()}if(ds.dupdel)return dupDelete(ds.dupdel);if(ds.dupmg){const ids=ds.dupmg.split('|');if(!confirm('Accorpare i due movimenti in uno suddiviso?'))return;return mergeTx(ids)}if(ds.mgg!=null){const ids=st.dupR.groups[+ds.mgg].filter(id=>(st.mgSel||{})[id]!==false);if(!confirm(`Accorpare ${ids.length} movimenti in uno suddiviso?`))return;return mergeTx(ids)}if(ds.dupign){const[a,c]=ds.dupign.split('|'),k=pairK(a,c),cur=(S.cfg&&S.cfg.dupign)||{p:{}};put('cfg','dupign',{p:{...cur.p,[k]:1}});if(st.dupR&&st.dupR.pairs)st.dupR.pairs=st.dupR.pairs.filter(q=>pairK(q.a,q.b)!==k);if(st.dupR&&st.dupR.groups)st.dupR=dupRun(st.dupP||dupPar());toast('Segnati come movimenti diversi: non li proporrò più.');return render()}if(b.id==='dtab_go'){st.dty=st.dy||+today().slice(0,4);st.lt='dtab';location.hash='#elenchi';return render()}if(ds.dtr){const Y=String(+(st.dty||+today().slice(0,4)));dttSave(U=>{if(U.y[Y])delete U.y[Y][ds.dtr]});return}if(ds.dtdel){if(!confirm('Eliminare la casistica?'))return;dttSave(U=>{delete U.cases[ds.dtdel];for(const yy of Object.keys(U.y))delete U.y[yy][ds.dtdel]});return}if(b.id==='dtn_add'){const n=$('#dtn_n').value.trim();if(!n)return toast('Scrivi un nome.');const k='c_'+nid().slice(0,8);dttSave(U=>{U.cases[k]={n:n.slice(0,70),g:$('#dtn_g').value,kind:$('#dtn_k').value}});toast('Casistica aggiunta.');return}if(b.id==='dt_rst'){st.dp='*';st.db='*';st.dk='';st.dd='';st.dw=false;return render()}if(b.id==='dt_wx'){st.dw=false;st.dsel={};return render()}if(ds.dtw!=null){detWGo();return}if(b.id==='dprop_open'){st.dprop=dpropCands();return render()}if(b.id==='dprop_x'){st.dprop=null;return render()}if(b.id==='dprop_go')return dpropApply();
   if(b.id==='det_pdf'||b.id==='det_csv'){const F=detFilt();st.dexp={kind:b.id==='det_pdf'?'pdf':'csv',p:F.p,b:F.b,ben:true};return render()}if(b.id==='dx_x'){st.dexp=null;return render()}
   if(b.id==='dx_go'||ds.dxone!=null){const E=st.dexp,y=st.dy||+today().slice(0,4),f={p:ds.dxone!=null?ds.dxone:E.p,b:E.b};if(E.kind==='csv')return saveFile(`detrazioni-${y}.csv`,'\ufeff'+detCsv(y,f));return detPdf(y,f,E.ben!==false)}
   if(b.id==='dsel_none'){st.dsel={};return render()}if(b.id==='dsel_go')return detBulkApply(false);if(b.id==='dsel_del'){if(confirm('Togliere queste spese dalle detrazioni? I movimenti restano.'))return detBulkApply(true);return}
@@ -2807,7 +2883,7 @@ $('#view').addEventListener('change',async e=>{if(acChange(e))return;{const t=e.
   if(t.id==='dx_p'||t.id==='dx_b'){st.dexp[t.id.slice(3)]=t.value;return render()}if(t.id==='dx_ben'){st.dexp.ben=t.checked;return}
   if(t.dataset.dsel!=null){(st.dsel=st.dsel||{})[t.dataset.dsel]=t.checked;return render()}if(t.id==='dsel_all'){const y=st.dy||+today().slice(0,4),F=detFilt();for(const[id,tx]of detYearTx(y))if((!st.dk||detOf(tx).k===st.dk)&&detMatch(tx,F))(st.dsel=st.dsel||{})[id]=t.checked;return render()}
   if(t.dataset.dtf){const[k,f]=t.dataset.dtf.split('|'),Y=String(+(st.dty||+today().slice(0,4))),v=num(t.value);if(isNaN(v)||v<0){toast('Valore non valido.');return render()}dttSave(U=>{((U.y[Y]=U.y[Y]||{})[k]=U.y[Y][k]||{})[f]=v});return}
-   if(t.id==='dty_sel'){st.dty=+t.value;return render()}if(t.id==='dt_marg'){const v=num(t.value);if(!(v>0&&v<=60)){toast('Aliquota non valida.');return render()}dttSave(U=>{U.marg=v});return}
+   if(t.id==='dty_sel'){st.dty=+t.value;return render()}if(/^du_/.test(t.id)){const p=st.dupP||(st.dupP=dupPar()),k=t.id.slice(3);p[k]=t.type==='checkbox'?t.checked:(k==='per'||k==='days'?+t.value:t.value);dupSave(p);return}if(t.dataset.mgsel){(st.mgSel=st.mgSel||{})[t.dataset.mgsel]=t.checked;return render()}if(t.id==='dt_marg'){const v=num(t.value);if(!(v>0&&v<=60)){toast('Aliquota non valida.');return render()}dttSave(U=>{U.marg=v});return}
    if(t.dataset.dcfg){const[k,f]=t.dataset.dcfg.split('|'),c=JSON.parse(JSON.stringify((S.cfg.det&&S.cfg.det.rates)||{}));(c[k]=c[k]||{})[f]=num(t.value)||0;put('cfg','det',{rates:c});return}
   if(t.id==='sts_p'){st.sts.p=t.value;if(st.sts.res)st.sts.res=null;return render()}if(t.id==='sts_file'){const f=t.files[0];t.value='';if(f)stsFile(f);return}if(t.dataset.stsi!=null){st.sts.res[+t.dataset.stsi].on=t.checked;return render()}if(t.dataset.stsc!=null){const x=st.sts.res[+t.dataset.stsc];x.id=t.value;x.on=true;return render()}if(t.dataset.stsn!=null){st.sts.res[+t.dataset.stsn].create=t.checked;return render()}if(t.id==='sts_acc'||t.id==='sts_cat'){st.sts[t.id.slice(4)]=t.value;return}
   if(t.dataset.dpi!=null){st.dprop[+t.dataset.dpi].on=t.checked;return render()}if(t.dataset.dpk!=null){st.dprop[+t.dataset.dpk].k=t.value;return}if(t.id==='dprop_p'){st.dpropP=t.value;return}
