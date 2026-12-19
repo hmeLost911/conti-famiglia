@@ -2798,12 +2798,17 @@ const rtDate=v=>{if(v instanceof Date&&!isNaN(v))return new Date(v.getTime()-v.g
 const rtNum=v=>typeof v==='number'?v:numD(v,1000);
 /* piano dell'importazione: cosa cambia, cosa si aggiunge, cosa si elimina */
 function rtPlan(P,o){o=o||{};const rows=P.rows,meta=P.meta,err=[],warn=[],upd=[],add=[],conf=[],newN={cat:{},met:{},per:{}};let same=0;
-  const fx=(coll,name)=>{const n=norm(name||'');if(!n)return'';const e=Object.entries(S[coll]||{}).find(([,x])=>x&&norm(x.name)===n);return e?e[0]:null};
-  const fcat=(name,kind)=>{const n=norm(name||'');if(!n)return'';const e=Object.entries(S.cat).find(([,c])=>norm(c.name)===n&&(c.kind||'out')===kind)||Object.entries(S.cat).find(([,c])=>norm(c.name)===n);return e?e[0]:null};
-  const fdet=name=>{const n=norm(name||'');if(!n)return'';const e=Object.entries(detCases()).find(([k,c])=>norm(c.n)===n||k===n);return e?e[0]:null};
-  const fsub=name=>{const n=norm(name||'');if(!n)return'';const e=[...Object.entries(DSUB),...Object.entries(MSUB)].find(([k,v])=>norm(v)===n||k===n);return e?e[0]:null};
+  /* indici dei nomi, costruiti una volta sola: la ricerca per nome non scorre più gli elenchi a ogni riga */
+  const NC=new Map(),nn=x=>{const k=String(x??'');let v=NC.get(k);if(v===undefined){v=norm(k);NC.set(k,v)}return v};
+  const IX={};for(const coll of['acc','per','met','veh','cat']){const m=new Map();for(const[id,x]of Object.entries(S[coll]||{}))if(x&&x.name){const k=nn(x.name);if(!m.has(k))m.set(k,id);if(coll==='cat')m.set((x.kind||'out')+'|'+k,id)}IX[coll]=m}
+  const DC=detCases(),DX=new Map();for(const[k,c]of Object.entries(DC)){DX.set(nn(c.n),k);DX.set(k,k)}const SX=new Map();for(const[k,v]of[...Object.entries(DSUB),...Object.entries(MSUB)]){SX.set(nn(v),k);SX.set(k,k)}
+  const LX=new Map(Object.entries(S.lav||{}).map(([id,l])=>[nn(l.name),id]));
+  const fx=(coll,name)=>{const n=nn(name);if(!n)return'';return IX[coll].get(n)??null};
+  const fcat=(name,kind)=>{const n=nn(name);if(!n)return'';return IX.cat.get(kind+'|'+n)??IX.cat.get(n)??null};
+  const fdet=name=>{const n=nn(name);if(!n)return'';return DX.get(n)??null};
+  const fsub=name=>{const n=nn(name);if(!n)return'';return SX.get(n)??null};
   /* gruppi per ID; righe nuove senza ID: le righe successive con Riga > 1 si attaccano alla precedente */
-  const G=[];let last=null;for(const r of rows){const id=String(r.id||'').trim();if(id){let g=G.find(x=>x.id===id);if(!g){g={id,rows:[]};G.push(g)}g.rows.push(r);last=null}else{if(last&&+r.riga>1)last.rows.push(r);else{last={id:'',rows:[r]};G.push(last)}}}
+  const G=[],GM=new Map();let last=null;for(const r of rows){const id=String(r.id||'').trim();if(id){let g=GM.get(id);if(!g){g={id,rows:[]};G.push(g);GM.set(id,g)}g.rows.push(r);last=null}else{if(last&&+r.riga>1)last.rows.push(r);else{last={id:'',rows:[r]};G.push(last)}}}
   const seen=new Set();
   for(const g of G){const r0=g.rows[0],ex=g.id?S.tx[g.id]:null,E=m=>err.push({row:r0._row,msg:m}),E2=(row,m)=>err.push({row,msg:m});
     if(g.id&&!ex)warn.push({row:r0._row,msg:'ID non trovato nell’app (forse eliminato): verrà creato un movimento nuovo.'});if(g.id)seen.add(g.id);
@@ -2812,8 +2817,8 @@ function rtPlan(P,o){o=o||{};const rows=P.rows,meta=P.meta,err=[],warn=[],upd=[]
     const date=rtDate(r0.data);if(!date){E(`Data “${r0.data}” non valida.`);continue}
     const acc=fx('acc',r0.conto);if(!acc){E(`Conto “${r0.conto}” inesistente.`);continue}
     let to='';if(type==='tr'){to=fx('acc',r0.a_conto);if(!to||to===acc){E('Trasferimento senza un conto di destinazione valido.');continue}}
-    const mk=(coll,name)=>{if(!name)return'';const id=fx(coll,name);if(id)return id;if(!o.create)return null;const key=norm(name);return(newN[coll][key]=newN[coll][key]||{id:nid(),name:String(name).trim().slice(0,40)}).id};
-    const mkc=(name,kind)=>{if(!name)return'';const id=fcat(name,kind);if(id)return id;if(!o.create)return null;const key=kind+'|'+norm(name);return(newN.cat[key]=newN.cat[key]||{id:nid(),name:String(name).trim().slice(0,40),kind}).id};
+    const mk=(coll,name)=>{if(!name)return'';const id=fx(coll,name);if(id)return id;if(!o.create)return null;const key=nn(name);return(newN[coll][key]=newN[coll][key]||{id:nid(),name:String(name).trim().slice(0,40)}).id};
+    const mkc=(name,kind)=>{if(!name)return'';const id=fcat(name,kind);if(id)return id;if(!o.create)return null;const key=kind+'|'+nn(name);return(newN.cat[key]=newN.cat[key]||{id:nid(),name:String(name).trim().slice(0,40),kind}).id};
     let bad=false;const parts=g.rows.map(r=>{const amount=Math.round(rtNum(r.importo)*100)/100;if(!(amount>0)){E2(r._row,`importo “${r.importo}” non valido.`);bad=true}
       const cat=type==='tr'?'':mkc(r.categoria,type),met=mk('met',r.metodo),who=mk('per',r.persona);
       if(cat===null){E2(r._row,`categoria “${r.categoria}” inesistente${o.create?'':' (puoi farla creare)'}.`);bad=true}if(met===null){E2(r._row,`metodo “${r.metodo}” inesistente${o.create?'':' (puoi farlo creare)'}.`);bad=true}if(who===null){E2(r._row,`persona “${r.persona}” inesistente${o.create?'':' (puoi farla creare)'}.`);bad=true}
@@ -2824,14 +2829,14 @@ function rtPlan(P,o){o=o||{};const rows=P.rows,meta=P.meta,err=[],warn=[],upd=[]
     else{const big=parts.reduce((m,p)=>p.amount>m.amount?p:m,parts[0]),tw=big.who;t.parts=parts.map(p=>{const q={amount:p.amount,cat:p.cat,sub:p.sub,met:p.met,note:p.note};if(p.who&&p.who!==tw)q.who=p.who;return q});Object.assign(t,{amount:Math.round(parts.reduce((s2,p)=>s2+p.amount,0)*100)/100,cat:big.cat,sub:big.sub,met:big.met,who:tw})}
     if(type==='tr'){t.cat='';t.sub=''}
     /* detrazione */
-    if(type==='out'&&r0.det){const k=fdet(r0.det);if(!k||['int','lav'].includes(detCases()[k].kind)){E(`Detrazione “${r0.det}” sconosciuta.`);continue}
+    if(type==='out'&&r0.det){const k=fdet(r0.det);if(!k||['int','lav'].includes(DC[k].kind)){E(`Detrazione “${r0.det}” sconosciuta.`);continue}
       const old=ex&&ex.det&&ex.det.k===k?ex.det:{},d={...old,k};const imp=r0.det_imp===''||r0.det_imp==null?null:Math.round(rtNum(r0.det_imp)*100)/100;if(imp!=null&&imp>=0&&Math.abs(imp-t.amount)>.004)d.a=imp;else delete d.a;
       const sv=fsub(r0.det_voce);if(sv)d.s=sv;else if(r0.det_voce==='')delete d.s;const p=r0.det_p?fx('per',r0.det_p):'';if(p===null){E(`Chi detrae “${r0.det_p}” inesistente.`);continue}if(p)d.p=p;else delete d.p;
       const b=r0.det_b?fx('per',r0.det_b):'';if(b===null){E(`Per chi “${r0.det_b}” inesistente.`);continue}if(b)d.b=b;else delete d.b;d.doc=rtYes(r0.det_doc);
-      if(k==='casa'){const l=r0.det_lav?Object.entries(S.lav||{}).find(([,x])=>norm(x.name)===norm(r0.det_lav)):null;if(r0.det_lav&&!l){E(`Lavoro in casa “${r0.det_lav}” inesistente.`);continue}if(l)d.lav=l[0]}else delete d.lav;t.det=d}else delete t.det;
+      if(k==='casa'){const l=r0.det_lav?LX.get(nn(r0.det_lav)):null;if(r0.det_lav&&!l){E(`Lavoro in casa “${r0.det_lav}” inesistente.`);continue}if(l)d.lav=l}else delete d.lav;t.det=d}else delete t.det;
     /* veicolo */
     const vi=g.rows.findIndex(r=>r.veicolo);if(type==='out'&&vi>=0){const r=g.rows[vi],vid=fx('veh',r.veicolo);if(!vid){E(`Veicolo “${r.veicolo}” inesistente.`);continue}
-      const vk=/^rif|^fuel/.test(norm(r.v_k))?'fuel':/^man|^serv|^tag/.test(norm(r.v_k))?'serv':/^alt|^exp|^spes/.test(norm(r.v_k))?'exp':(ex&&ex.v&&ex.v.k)||'fuel';
+      const vkn=nn(r.v_k),vk=/^rif|^fuel/.test(vkn)?'fuel':/^man|^serv|^tag/.test(vkn)?'serv':/^alt|^exp|^spes/.test(vkn)?'exp':(ex&&ex.v&&ex.v.k)||'fuel';
       const old=ex&&ex.v&&ex.v.id===vid?ex.v:{},v={...old,id:vid,k:vk,odo:r.km!==''?Math.round(rtNum(r.km))||null:null};if(vk==='fuel'){v.q=r.litri!==''?rtNum(r.litri)||null:null;if(r.ppl!=='')v.ppl=rtNum(r.ppl)||null;else if(old.ppl&&old.q===v.q)v.ppl=old.ppl;else delete v.ppl;v.full=r.pieno===''?true:rtYes(r.pieno)}else{delete v.q;delete v.ppl;delete v.full}
       if(vk==='exp')v.et=r.v_et||'Altro';else delete v.et;if(vk==='serv')v.items=String(r.v_items||'').split(',').map(x=>x.trim()).filter(Boolean);else delete v.items;if(t.parts)v.pi=vi;else delete v.pi;t.v=v}else if(!(ex&&ex.v&&!ex.v.id))delete t.v;
     if(ex){const dif=rtDiff(ex,t);if(!dif.length){same++;continue}const c=meta&&meta.ts&&+ex.ts>Date.parse(meta.ts);if(c)conf.push(g.id);upd.push({id:g.id,t,dif,conf:!!c,row:r0._row})}
@@ -2879,9 +2884,10 @@ function rtImpPanel(){const R=st.rt,U=st.rtUndo;let body='';
      ${P.del.length?`<details class="rtd"${o.del?' open':''}><summary><b style="color:var(--out)">Non più nel file (${P.del.length})</b>${o.del?' – verranno eliminati':' – restano nell’app'}</summary>${P.del.slice(0,150).map(id=>{const t=S.tx[id];return`<div class="sm">${esc(fmtY(t.date))} · ${esc(eur(t.amount))} · ${esc((t.note||nm('cat',t.cat,'')).slice(0,50))}</div>`}).join('')}</details>`:''}
      <div class="acts" style="margin-top:10px"><button class="btn pri" id="rt_apply" ${ok+P.add.length+(o.del?P.del.length:0)?'':'disabled'}>Applica</button><button class="btn" id="rt_cancel">Annulla</button></div>`}
   return `<div class="p w"><h3>Reimporta un file modificato</h3><p class="mut sm" style="margin-top:0">Il file .xlsx o .csv scaricato da Esporta › Esporta per modificare. Prima di cambiare qualcosa vedi l’anteprima: modifiche campo per campo, movimenti nuovi ed eventuali eliminazioni (con una conferma finale).</p>
-   <input type="file" id="rt_file" accept=".xlsx,.xls,.csv,text/csv" aria-label="File modificato">${R&&!R.plan?'<p class="sm">Lettura in corso…</p>':''}${R&&R.name?`<p class="sm" style="margin:8px 0 0"><b>${esc(R.name)}</b></p>`:''}${body}
+   <input type="file" id="rt_file" accept=".xlsx,.xls,.csv,text/csv" aria-label="File modificato">${R&&!R.plan?`<p class="sm" role="status">${esc(R.step||'Lettura in corso…')}</p>`:''}${R&&R.name?`<p class="sm" style="margin:8px 0 0"><b>${esc(R.name)}</b></p>`:''}${body}
    ${U&&!R?`<div class="acts" style="margin-top:10px"><button class="btn" id="rt_undo">Annulla l’ultima importazione (${U.upd.length} modificati, ${U.add.length} nuovi, ${U.del.length} eliminati)</button></div>`:''}</div>`}
-async function rtLoad(file){st.rt={name:file.name,opts:{create:false,force:false,del:false}};render();try{const P=await rtRead(file);st.rt.parsed=P;st.rt.plan=rtPlan(P,st.rt.opts)}catch(e){st.rt=null;toast(e.message||String(e))}render()}
+async function rtLoad(file){st.rt={name:file.name,opts:{create:false,force:false,del:false},step:'Lettura del file…'};render();const nap=()=>new Promise(r=>setTimeout(r,30));
+  try{await nap();const t0=performance.now(),P=await rtRead(file);st.rt.step=`Confronto di ${P.rows.length} righe con i dati dell’app…`;render();await nap();st.rt.parsed=P;st.rt.plan=rtPlan(P,st.rt.opts);st.rt.ms=Math.round(performance.now()-t0)}catch(e){st.rt=null;toast(e.message||String(e))}render()}
 
 /* ---------- guida contestuale: pulsante “?” vicino a ogni funzione ---------- */
 const HELP={
