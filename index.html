@@ -324,37 +324,41 @@ function useLocal(msg){db=null;ROLE='owner';
 async function seedDefaults(){if(readOnly||!isOwn())return;
   if(!Object.keys(S.cat).length)DEFCAT.forEach(([kind,name,color,subs],i)=>put('cat','c'+pad(i+1),{kind,name,color,subs:subs?subs.split(','):[]}));
   if(!Object.keys(S.met).length)DEFMET.forEach(([name,color],i)=>put('met','m'+pad(i+1),{name,color}))}
+/* tempi dell'apertura: per capire dove si perde tempo sul telefono */
+const TM={};let tmT=0;function mark(k,x){if(TM[k]!=null)return;TM[k]=[Math.round(performance.now()),x==null?'':String(x)];clearTimeout(tmT);tmT=setTimeout(()=>{try{localStorage.setItem('famconti_tempi',JSON.stringify({at:Date.now(),m:TM}))}catch(e){}},400)}
+function tmPanel(){const L=Object.entries(TM).sort((a,b)=>a[1][0]-b[1][0]);if(!L.length)return'';const f=ms=>(ms/1000).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
+  return `<div class="p w"><h3>Tempi dell’ultima apertura</h3><p class="mut sm" style="margin-top:0">Secondi dall’apertura dell’app. Se è lenta, manda una foto di questo riquadro.</p><table class="tbl"><tbody>${L.map(([k,v])=>`<tr><td>${esc(k)}${v[1]?` <span class="mut">(${esc(v[1])})</span>`:''}</td><td class="num">${f(v[0])}</td></tr>`).join('')}</tbody></table></div>`}
 let APPCHECK='';
-async function boot(){
+async function boot(){mark('avvio',navigator.serviceWorker&&navigator.serviceWorker.controller?'copia salvata attiva':'senza copia salvata');
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   let cfg=null;try{cfg=(await import('./firebase-config.js')).default}catch(e){}
   if(!cfg||!cfg.apiKey||/INSERISCI/i.test(cfg.apiKey)){st.auth='local';return useLocal('Firebase non è ancora configurato : per ora i dati restano solo in questo browser.')}
-  let F;try{F=await import('./firebase-sdk.js')}catch(e){st.auth='local';return useLocal('Impossibile caricare Firebase: dati solo in questo browser.')}
+  let F;try{F=await import('./firebase-sdk.js');mark('libreria Firebase')}catch(e){st.auth='local';return useLocal('Impossibile caricare Firebase: dati solo in questo browser.')}
   CFG=cfg;const app=F.initializeApp(cfg);let fs;APPCHECK='';
   /* App Check: Firebase accetta solo richieste che arrivano da questa app (non da script o bot) */
-  const ac=cfg.appCheck;if(ac&&ac.siteKey&&F.initializeAppCheck){try{const P=ac.provider==='v3'?F.ReCaptchaV3Provider:F.ReCaptchaEnterpriseProvider;F.initializeAppCheck(app,{provider:new P(ac.siteKey),isTokenAutoRefreshEnabled:true});APPCHECK=ac.provider==='v3'?'reCAPTCHA v3':'reCAPTCHA Enterprise'}catch(e){APPCHECK='';console.warn('App Check',e)}}
-  try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
+  const ac=cfg.appCheck;if(ac&&ac.siteKey&&F.initializeAppCheck){try{const P=ac.provider==='v3'?F.ReCaptchaV3Provider:F.ReCaptchaEnterpriseProvider;const acI=F.initializeAppCheck(app,{provider:new P(ac.siteKey),isTokenAutoRefreshEnabled:true});if(F.appCheckToken)F.appCheckToken(acI,false).then(()=>mark('protezione bot pronta')).catch(e=>mark('protezione bot: errore',(e&&e.code)||e));APPCHECK=ac.provider==='v3'?'reCAPTCHA v3':'reCAPTCHA Enterprise'}catch(e){APPCHECK='';console.warn('App Check',e)}}
+  try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){mark('copia dei dati sul telefono non disponibile',e&&e.message);fs=F.getFirestore(app)}
   const auth=F.getAuth(app);FB={F,auth};
   db={get:async(c,id)=>{const d=await F.getDoc(F.doc(fs,c,id));return d.exists()?d.data():null},set:(c,id,o)=>F.setDoc(F.doc(fs,c,id),o),del:(c,id)=>F.deleteDoc(F.doc(fs,c,id)),listen:(c,next,err)=>F.onSnapshot(F.collection(fs,c),{includeMetadataChanges:true},next,err)};
   /* solo se l'accesso era partito con il reindirizzamento: altrimenti è un'attesa inutile a ogni apertura */
   let redir=false;try{redir=!!sessionStorage.getItem('famconti_redir');sessionStorage.removeItem('famconti_redir')}catch(e){}
   if(redir){try{await F.getRedirectResult(auth)}catch(e){if(e&&e.code)toast('Accesso non riuscito ('+e.code+')')}}
   const onUser=async(u,noCache)=>{user=u;unsubs.forEach(f=>f());unsubs=[];fresh={};for(const k in COLL)S[k]={};S.users={};S.accHid={};applyRole(null);legacyRules=false;
-    if(!u){st.auth='login';setStatus('');prefLoadLocal();render();return}
-    st.auth='ok';const cached=noCache?null:roleCached();
+    if(!u){mark('login richiesto');st.auth='login';setStatus('');prefLoadLocal();render();return}
+    mark('account riconosciuto');st.auth='ok';const cached=noCache?null:roleCached();
     if(cached){/* apertura veloce: ruolo già noto, i dati partono subito; il controllo sul server avviene in parallelo */
       applyRole(cached);setStatus('Caricamento dei dati…');prefLoadLocal();render();subscribe();prefLoadRemote();
-      const c=await checkRole();if(user!==u)return;if(c.ok&&roleSig(c.r)!==roleSig(cached))onUser(u,true);return}
-    setStatus('Verifica dell’account…');const c=await checkRole();if(user!==u)return;applyRole(c.r);
+      const c=await checkRole();mark('ruolo verificato sul server',c.ok?'':'non raggiungibile');if(user!==u)return;if(c.ok&&roleSig(c.r)!==roleSig(cached))onUser(u,true);return}
+    setStatus('Verifica dell’account…');const c=await checkRole();mark('ruolo verificato sul server',c.ok?'':'non raggiungibile');if(user!==u)return;applyRole(c.r);
     if(!ROLE){st.auth='denied';setStatus('');render();return}
     setStatus('Caricamento dei dati…');prefLoadLocal();render();subscribe();prefLoadRemote()};
   F.onAuthStateChanged(auth,u=>onUser(u))}
 function subscribe(){if(isOwn()&&!legacyRules)unsubs.push(db.listen('users',s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());S.users=o;scheduleRender()},()=>{}));
-  const timer=setTimeout(()=>{if(Object.keys(fresh).length<NK)setStatus('Sei offline o la connessione è lenta: vedi i dati salvati sul dispositivo. Le modifiche verranno inviate appena torni online.')},10000);
-  const CUR={};for(const k in COLL)unsubs.push(db.listen(COLL[k],s=>{let o;const prev=CUR[k],chs=prev&&typeof s.docChanges==='function'?s.docChanges():null;
+  const timer=setTimeout(()=>{if(Object.keys(fresh).length<NK)mark('dopo 10 s il server non ha ancora risposto',Object.keys(COLL).filter(k=>!fresh[k]).join(' '));if(Object.keys(fresh).length<NK)setStatus('Sei offline o la connessione è lenta: vedi i dati salvati sul dispositivo. Le modifiche verranno inviate appena torni online.')},10000);
+  const CUR={},TN={acc:'conti',tx:'movimenti',arc:'archivi'};for(const k in COLL)unsubs.push(db.listen(COLL[k],s=>{if(TN[k])mark((s.metadata.fromCache?'dal telefono: ':'dal server: ')+TN[k],s.size);let o;const prev=CUR[k],chs=prev&&typeof s.docChanges==='function'?s.docChanges():null;
     if(chs&&!chs.length){/* solo metadati (es. salvataggio confermato dal server): niente da ricalcolare */if(!s.metadata.fromCache&&!fresh[k]){fresh[k]=1;if(Object.keys(fresh).length===NK){clearTimeout(timer);setStatus('');seedDefaults();runRec();setTimeout(driveCheck,1500)}}return}
     if(chs){o=Object.assign({},prev);for(const ch of chs){if(ch.type==='removed')delete o[ch.doc.id];else o[ch.doc.id]=ch.doc.data()}}else{o={};s.docs.forEach(x=>o[x.id]=x.data())}CUR[k]=o;bumpData();if(k==='tx'){S.ltx=o;rebuildTx()}else if(k==='arc'){S.arc=o;rebuildTx()}else{S[k]=o;if(VIS){if(k==='acc'||k==='rec'||k==='veh')rebuildTx()}}
-    if(!s.metadata.fromCache&&!fresh[k]){fresh[k]=1;if(Object.keys(fresh).length===NK){clearTimeout(timer);setStatus('');seedDefaults();runRec();setTimeout(driveCheck,1500)}}
+    if(!s.metadata.fromCache&&!fresh[k]){fresh[k]=1;if(Object.keys(fresh).length===NK){mark('tutti i dati aggiornati dal server');clearTimeout(timer);setStatus('');seedDefaults();runRec();setTimeout(driveCheck,1500)}}
     if(k==='rec'&&Object.keys(fresh).length===NK)setTimeout(runRec,30);
     scheduleRender()},e=>{if(e&&e.code==='permission-denied'&&['gia','rul','bil','cfg','lav'].includes(k)){S[k]={};fresh[k]=1;if(Object.keys(fresh).length===NK){clearTimeout(timer);setStatus('');seedDefaults();runRec()}return scheduleRender()}clearTimeout(timer);if(e&&e.code==='permission-denied'){st.auth='denied';render()}else setStatus('Errore di collegamento al database ('+((e&&e.code)||'sconosciuto')+').')}))}
 async function login(){const F=FB.F,p=new F.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
@@ -552,7 +556,7 @@ function meTab(){const r=ROLES[ROLE]||['—',''];
     :'<p class="mut">Firebase non è configurato: i dati restano solo in questo browser e hai il controllo completo.</p>'}
    <p class="sm" style="margin-bottom:0"><b>${esc(r[0])}</b>: ${esc(r[1])}</p>${user?`<p class="sm" style="margin:6px 0 0">Protezione dai bot (App Check): ${APPCHECK?`<b style="color:var(--in)">attiva</b> con ${esc(APPCHECK)}`:'<b style="color:#b45309">non configurata</b> · si attiva in firebase-config.js, come in firebase-config.esempio.js'}</p>`:''}${OWNER&&!isOwn()?`<p class="mut sm">Proprietario: ${esc(OWNER)}</p>`:''}
    ${ROLE==='visitor'&&VIS?`<p class="mut sm">Conti visibili: ${esc([...VIS].map(accName).join(', '))}</p>`:''}</div>
-   ${legacyRules?`<div class="p w" style="border:2px solid #d97706"><h3>Regole Firestore da aggiornare</h3><p class="sm" style="margin:0">L’app funziona, ma i ruoli (collaboratore, visitatore) e le giacenze si attivano solo dopo aver pubblicato le nuove regole di Firestore.</p></div>`:''}${icPanel()}</div>`}
+   ${legacyRules?`<div class="p w" style="border:2px solid #d97706"><h3>Regole Firestore da aggiornare</h3><p class="sm" style="margin:0">L’app funziona, ma i ruoli (collaboratore, visitatore) e le giacenze si attivano solo dopo aver pubblicato le nuove regole di Firestore.</p></div>`:''}${icPanel()}${tmPanel()}</div>`}
 function usersTab(){
   if(!db)return `<div class="p w"><h3>Utenti e permessi</h3><p class="mut" style="margin:0">Disponibile quando l’app usa Firebase.</p></div>`;
   if(legacyRules)return `<div class="p w"><h3>Utenti e permessi</h3><p style="margin:0">Pubblica prima le nuove regole di Firestore, poi riapri l’app: il primo accesso diventa proprietario.</p></div>`;
@@ -2608,7 +2612,7 @@ async function driveSave(name,mime,data){if(!user){toast('Accedi con Google per 
 
 const VIEWS={query:vQuery,budget:vBud,detrazioni:vDet,riepilogo:vHome,movimenti:vTx,veicoli:vVeh,report:vReport,ricorrenti:vRec,elenchi:vLists};
 const cur=()=>{const h=location.hash.slice(1);return VIEWS[h]&&viewOK(h)?h:(h==='conti'||h==='categorie')?'elenchi':'riepilogo'};
-function render(){document.documentElement.dataset.role=ROLE||'';setTimeout(()=>{const h=[...document.querySelectorAll('#view .ph')].find(p=>p.querySelector('h2'));document.documentElement.dataset.nofab=(h&&h.querySelector('.btn.pri,[data-new],[data-new-rec],[data-new-bil]'))||document.querySelector('#view .chkbar')?'1':''},0);$('#nav1').innerHTML=navHtml(1);$('#nav2').innerHTML=navHtml(0);
+function render(){document.documentElement.dataset.role=ROLE||'';if(S.ltx&&Object.keys(S.ltx).length)mark('movimenti sullo schermo');setTimeout(()=>{const h=[...document.querySelectorAll('#view .ph')].find(p=>p.querySelector('h2'));document.documentElement.dataset.nofab=(h&&h.querySelector('.btn.pri,[data-new],[data-new-rec],[data-new-bil]'))||document.querySelector('#view .chkbar')?'1':''},0);$('#nav1').innerHTML=navHtml(1);$('#nav2').innerHTML=navHtml(0);
   const fe=document.activeElement,fid=fe&&fe.id&&$('#view').contains(fe)?fe.id:'';let pos=null;try{pos=fid&&fe.selectionStart}catch(x){}
   document.body.dataset.auth=st.auth||'';const W=$('#who');if(W)W.innerHTML=user?`<span>${esc(user.email)}</span><button class="btn" id="logout">Esci</button>`:'';$('#view').innerHTML=st.auth==='login'?vLogin():st.auth==='denied'?vDenied():VIEWS[cur()]();czApply();helpApply();hookChart();document.querySelectorAll('.seg [aria-pressed=true]').forEach(b=>{const p=b.parentElement;if(b.offsetLeft+b.offsetWidth>p.clientWidth+p.scrollLeft||b.offsetLeft<p.scrollLeft)p.scrollLeft=b.offsetLeft-8});if(fid){const e=document.getElementById(fid);if(e&&e!==document.activeElement){e.focus({preventScroll:true});if(pos!=null)try{e.setSelectionRange(pos,pos)}catch(x){}}}lastV=cur()}
 
