@@ -6,7 +6,7 @@
 <title>Conti di famiglia</title>
 <meta name="theme-color" content="#053b35">
 <script>/* versione, errori visibili e ripartenza: funziona anche se il programma principale non parte */
-window.APPVER='v39';window.__errs=[];
+window.APPVER='v40';window.__errs=[];
 function __st(t,red){var s=document.getElementById('status');if(s){s.style.color=red?'#b91c1c':'';s.textContent=t}}
 function __err(m){m=String(m||'errore');if(window.__errs.indexOf(m)<0)window.__errs.push(m);__st('Errore: '+m+' · '+APPVER,true)}
 addEventListener('error',function(e){if(e&&e.message)__err(e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
@@ -2658,7 +2658,7 @@ $('#view').addEventListener('click',e=>{const sm=e.target.closest('summary');
   const p=h.closest('.p');if(!p||!p.dataset.czk)return;e.preventDefault();e.stopPropagation();czToggle(p)},true);
 function czPanel(){const n=Object.values(PREF.cz||{}).filter(Boolean).length;
   return `<div class="p w"><h3>Riquadri compressi</h3><p class="sm mut" style="margin:0 0 8px">Tocca il titolo di un riquadro, o la freccia accanto, per comprimerlo o espanderlo. La scelta resta salvata per il tuo account${db?' su tutti i dispositivi':''}.</p>${n?`<button class="btn" id="cz_rst">Espandi tutti (${n} compressi)</button>`:'<p class="sm" style="margin:0">Nessun riquadro compresso.</p>'}</div>`}
-prefLoadLocal();if(PREF.icon)applyIcon(PREF.icon);
+prefLoadLocal();
 
 /* ---------- icona dell'app (scelta per utente) ---------- */
 const ICONS=[['classico','Barre ed euro','l’icona attuale'],['casa','Casa con euro',''],['salvadanaio','Salvadanaio',''],['tetto','Tetto e grafico',''],['ciambella','Ciambella dei conti',''],['portafoglio','Portafoglio con cuore','']];
@@ -2670,7 +2670,7 @@ function icPanel(){const cur=PREF.icon||(()=>{try{return localStorage.getItem('f
   return `<div class="p w"><h3>Icona dell’app</h3><p class="sm mut" style="margin:0 0 10px">Scegli l’icona: vale per il tuo account${db?' su tutti i dispositivi':''}. Dentro l’app e nella scheda del browser cambia subito.</p>
    <div class="icg" role="radiogroup" aria-label="Icona dell’app">${ICONS.map(([k,n,d])=>`<label><input type="radio" name="s_icon" value="${k}" ${cur===k?'checked':''}><img src="${icF(k)}" alt=""><span>${esc(n)}${d?`<br><small class="mut">${esc(d)}</small>`:''}</span></label>`).join('')}</div>
    <p class="sm mut" style="margin:10px 0 0">Sulla schermata Home del telefono l’icona resta quella scelta al momento dell’installazione. Per cambiarla: tieni premuta l’icona › Rimuovi, poi apri l’app in Chrome › menu ⋮ › Aggiungi a schermata Home (o Installa app). I dati non si perdono: sono sul tuo account.</p></div>`}
-try{applyIcon(localStorage.getItem('famconti_icon')||'classico')}catch(e){}
+try{applyIcon(PREF.icon||localStorage.getItem('famconti_icon')||'classico')}catch(e){}
 
 /* ---------- tabella delle casistiche di detrazione, con storico per anno ---------- */
 const DTFK={d:['pct','fr','max','mb','rate'],ded:['pct','max','mb','rate'],lav:['pct','pct2','max','rate'],int:['pct','max']};
