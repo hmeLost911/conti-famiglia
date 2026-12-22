@@ -336,12 +336,19 @@ async function boot(){
   try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){fs=F.getFirestore(app)}
   const auth=F.getAuth(app);FB={F,auth};
   db={get:async(c,id)=>{const d=await F.getDoc(F.doc(fs,c,id));return d.exists()?d.data():null},set:(c,id,o)=>F.setDoc(F.doc(fs,c,id),o),del:(c,id)=>F.deleteDoc(F.doc(fs,c,id)),listen:(c,next,err)=>F.onSnapshot(F.collection(fs,c),{includeMetadataChanges:true},next,err)};
-  try{await F.getRedirectResult(auth)}catch(e){if(e&&e.code)toast('Accesso non riuscito ('+e.code+')')}
-  F.onAuthStateChanged(auth,async u=>{user=u;unsubs.forEach(f=>f());unsubs=[];fresh={};for(const k in COLL)S[k]={};S.users={};S.accHid={};readOnly=false;ROLE=null;VIS=null;
+  /* solo se l'accesso era partito con il reindirizzamento: altrimenti è un'attesa inutile a ogni apertura */
+  let redir=false;try{redir=!!sessionStorage.getItem('famconti_redir');sessionStorage.removeItem('famconti_redir')}catch(e){}
+  if(redir){try{await F.getRedirectResult(auth)}catch(e){if(e&&e.code)toast('Accesso non riuscito ('+e.code+')')}}
+  const onUser=async(u,noCache)=>{user=u;unsubs.forEach(f=>f());unsubs=[];fresh={};for(const k in COLL)S[k]={};S.users={};S.accHid={};applyRole(null);legacyRules=false;
     if(!u){st.auth='login';setStatus('');prefLoadLocal();render();return}
-    st.auth='ok';setStatus('Verifica dell’account…');await initRole();if(user!==u)return;
+    st.auth='ok';const cached=noCache?null:roleCached();
+    if(cached){/* apertura veloce: ruolo già noto, i dati partono subito; il controllo sul server avviene in parallelo */
+      applyRole(cached);setStatus('Caricamento dei dati…');prefLoadLocal();render();subscribe();prefLoadRemote();
+      const c=await checkRole();if(user!==u)return;if(c.ok&&roleSig(c.r)!==roleSig(cached))onUser(u,true);return}
+    setStatus('Verifica dell’account…');const c=await checkRole();if(user!==u)return;applyRole(c.r);
     if(!ROLE){st.auth='denied';setStatus('');render();return}
-    setStatus('Caricamento dei dati…');prefLoadLocal();render();subscribe();prefLoadRemote()})}
+    setStatus('Caricamento dei dati…');prefLoadLocal();render();subscribe();prefLoadRemote()};
+  F.onAuthStateChanged(auth,u=>onUser(u))}
 function subscribe(){if(isOwn()&&!legacyRules)unsubs.push(db.listen('users',s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());S.users=o;scheduleRender()},()=>{}));
   const timer=setTimeout(()=>{if(Object.keys(fresh).length<NK)setStatus('Sei offline o la connessione è lenta: vedi i dati salvati sul dispositivo. Le modifiche verranno inviate appena torni online.')},10000);
   const CUR={};for(const k in COLL)unsubs.push(db.listen(COLL[k],s=>{let o;const prev=CUR[k],chs=prev&&typeof s.docChanges==='function'?s.docChanges():null;
@@ -353,7 +360,7 @@ function subscribe(){if(isOwn()&&!legacyRules)unsubs.push(db.listen('users',s=>{
 async function login(){const F=FB.F,p=new F.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   try{await F.signInWithPopup(FB.auth,p)}
-  catch(e){const c=(e&&e.code)||'';if(/popup-blocked|operation-not-supported/.test(c))return F.signInWithRedirect(FB.auth,p);if(!/popup-closed|cancelled-popup/.test(c))toast('Accesso non riuscito ('+c+')')}}
+  catch(e){const c=(e&&e.code)||'';if(/popup-blocked|operation-not-supported/.test(c)){try{sessionStorage.setItem('famconti_redir','1')}catch(x){}return F.signInWithRedirect(FB.auth,p)}if(!/popup-closed|cancelled-popup/.test(c))toast('Accesso non riuscito ('+c+')')}}
 function vLogin(){return `<div class="hero" style="max-width:640px"><div class="lbl">Benvenuto</div><div class="big" style="font-size:clamp(30px,6vw,44px)">Conti di famiglia</div><p style="position:relative;z-index:1;opacity:.9;max-width:480px">Spese, entrate, conti e budget della famiglia, sincronizzati tra i vostri telefoni. Accedi con il tuo account Google.</p><button class="btn" id="login" style="position:relative;z-index:1;background:#fff;color:#12152b;border:0">Accedi con Google</button></div>`}
 function vDenied(){return `<div class="p w" style="max-width:640px"><h2 style="margin-bottom:10px">Account non autorizzato</h2><p>L’account <b>${esc(user&&user.email)}</b> non è nell’elenco delle persone autorizzate.</p><p class="mut">${OWNER?'Chiedi al proprietario di aggiungerti da Impostazioni › Account › Utenti e permessi.':'Il proprietario non è ancora stato impostato: il primo accesso deve farlo una delle email indicate nelle regole di Firestore.'}</p><button class="btn" id="logout">Esci e cambia account</button></div>`}
 /* ---------- recurring ---------- */
@@ -520,15 +527,21 @@ let ROLE=null,ME={},OWNER='',VIS=null,legacyRules=false;
 const isOwn=()=>ROLE==='owner',canW=()=>ROLE==='owner'||ROLE==='collab';
 const VIEWS_VIS=['riepilogo','movimenti','veicoli','report','elenchi'];
 const viewOK=v=>ROLE!=='visitor'||VIEWS_VIS.includes(v);
-async function initRole(){const em=(user.email||'').toLowerCase(),ck='famconti_role_'+em;ROLE=null;ME={};OWNER='';VIS=null;legacyRules=false;
-  try{let o;try{o=await db.get('meta','owner')}catch(e){if(e&&e.code==='permission-denied'){/* con le regole attuali: nessun accesso per questo account */ROLE=null;try{localStorage.removeItem(ck)}catch(x){}return}throw e}
-    if(!o){try{await db.set('meta','owner',{email:em,ts:Date.now()});o={email:em}}catch(e){try{o=await db.get('meta','owner')}catch(x){}}}
-    OWNER=(o&&o.email)||'';
-    if(OWNER===em)ROLE='owner';
-    else{let u=null;try{u=await db.get('users',em)}catch(e){}if(u&&(u.role==='collab'||u.role==='visitor')){ROLE=u.role;ME=u}}
-    try{localStorage.setItem(ck,JSON.stringify({ROLE,ME,OWNER}))}catch(e){}}
-  catch(e){/* offline e mai letto prima: usa l'ultimo ruolo noto su questo telefono */try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c){ROLE=c.ROLE;ME=c.ME||{};OWNER=c.OWNER||''}}catch(x){}}
+/* ruolo: letto dal server (checkRole) e ricordato sul telefono, così all'apertura i dati si caricano subito */
+const roleKey=()=>'famconti_role_'+((user&&user.email)||'').toLowerCase();
+function roleCached(){try{const c=JSON.parse(localStorage.getItem(roleKey())||'null');return c&&c.ROLE?{ROLE:c.ROLE,ME:c.ME||{},OWNER:c.OWNER||''}:null}catch(e){return null}}
+function applyRole(r){ROLE=r?r.ROLE:null;ME=(r&&r.ME)||{};OWNER=(r&&r.OWNER)||'';VIS=null;readOnly=false;
   if(ROLE==='visitor'){readOnly=true;const a=(ME.accs||[]).filter(Boolean);VIS=a.length?new Set(a):null}}
+const roleSig=r=>JSON.stringify(r?[r.ROLE,r.OWNER,r.ROLE==='visitor'?(r.ME&&r.ME.accs)||[]:0]:null);
+async function checkRole(){const em=(user.email||'').toLowerCase(),ck=roleKey();
+  try{let o;try{o=await db.get('meta','owner')}catch(e){if(e&&e.code==='permission-denied'){try{localStorage.removeItem(ck)}catch(x){}return{ok:true,r:null}}throw e}
+    if(!o){try{await db.set('meta','owner',{email:em,ts:Date.now()});o={email:em}}catch(e){try{o=await db.get('meta','owner')}catch(x){}}}
+    const OWN=(o&&o.email)||'';let r=null;
+    if(OWN===em)r={ROLE:'owner',ME:{},OWNER:OWN};
+    else{let u=null;try{u=await db.get('users',em)}catch(e){}if(u&&(u.role==='collab'||u.role==='visitor'))r={ROLE:u.role,ME:u,OWNER:OWN}}
+    try{if(r)localStorage.setItem(ck,JSON.stringify(r));else localStorage.removeItem(ck)}catch(e){}
+    return{ok:true,r}}
+  catch(e){return{ok:false,r:roleCached()}}}
 function applyScope(){if(!VIS)return;S.accHid=S.accHid||{};
   for(const[id,a]of Object.entries(S.acc))if(!VIS.has(id)){S.accHid[id]=a;delete S.acc[id]}
   for(const[id,t]of Object.entries(S.tx))if(!VIS.has(t.acc)&&!VIS.has(t.to))delete S.tx[id];
