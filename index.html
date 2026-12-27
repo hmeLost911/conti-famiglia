@@ -6,7 +6,7 @@
 <title>Conti di famiglia</title>
 <meta name="theme-color" content="#053b35">
 <script>/* versione, errori visibili e ripartenza: funziona anche se il programma principale non parte */
-window.APPVER='v43';window.__errs=[];
+window.APPVER='v44';window.__errs=[];
 function __st(t,red){var s=document.getElementById('status');if(s){s.style.color=red?'#b91c1c':'';s.textContent=t}}
 function __err(m){m=String(m||'errore');if(window.__errs.indexOf(m)<0)window.__errs.push(m);__st('Errore: '+m+' · '+APPVER,true)}
 addEventListener('error',function(e){if(e&&e.message)__err(e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
@@ -3148,7 +3148,8 @@ function nParse(src,raw,list){const r={src,raw,amount:0,type:'out',merch:'',date
   return r}
 function nAdd(o){if(!o)return;if(o.clip){NLOG.push({id:'c'+Date.now().toString(36),at:Date.now(),src:o.src||'mail',amt:0,type:'out',merch:'',date:'',raw:'',clip:1,state:'new'});nSave();return}if(o.src==='mail'||!o.src)o.src=/amazon/i.test(o.raw)?'amz':/paypal/i.test(o.raw)?'ppm':(o.src||'mail');const raw=o.raw||[o.imp,o.nota].join(' '),id=nHash(o.src+'|'+raw);
   if(o.sample){if(!NLOG.some(x=>x.id===id))NLOG.push({id,at:Date.now(),src:o.src,amt:nParse(o.src,raw).amount,type:'out',merch:'',date:'',raw:String(raw).slice(0,900),state:'sample'});nSave();toast('Esempio salvato: lo trovi in Impostazioni › Budget e regole › Notifiche.');return}
-  if(NLOG.some(x=>x.id===id&&Date.now()-x.at<36e5*24)){toast('Questa notifica era già arrivata.');return}
+  if(NLOG.some(x=>x.id===id&&x.state!=='sample'&&Date.now()-x.at<36e5*24)){toast('Questa notifica era già arrivata.');return}
+  NLOG=NLOG.filter(x=>!(x.id===id&&x.state==='sample'));
   const p=nParse(o.src,o.raw);if(o.imp)p.amount=nNum(o.imp)||p.amount;if(o.nota)p.merch=o.nota;if(/^\d{4}-\d{2}-\d{2}$/.test(o.data))p.date=o.data;if(o.tipo==='in'||o.tipo==='out')p.type=o.tipo;
   NLOG.push({id,at:Date.now(),src:o.src,amt:p.amount,type:p.type,merch:p.merch,date:p.date,rata:p.rata?1:0,mid:p.mid||'',raw:String(raw).slice(0,900),state:p.skip?'skip':'new'});nSave();
   if(p.skip)toast('Notifica ignorata: non sembra un pagamento.')}
@@ -3179,13 +3180,15 @@ function nOpen(e){const c=nCfg()[e.src]||{},L=getL();newTx('tx',e.date||today())
   draft.type=e.type;draft.amount=e.amt||'';draft.note=e.merch||'';draft.nfNote=draft.note;draft.nfId=e.id;
   if(c.acc&&S.acc[c.acc])draft.acc=c.acc;if(c.met&&S.met[c.met])draft.met=c.met;
   if(e.type==='in'){draft.cat=L.in||''}
-  const M=e.mid&&nModels().find(x=>x.id===e.mid);if(M){if(M.acc&&S.acc[M.acc])draft.acc=M.acc;if(M.met&&S.met[M.met])draft.met=M.met;if(M.cat&&S.cat[M.cat]){draft.cat=M.cat;draft.sub=''}}
+  const M=e.mid&&nModels().find(x=>x.id===e.mid);if(M){if(M.acc&&S.acc[M.acc])draft.acc=M.acc;if(M.met&&S.met[M.met])draft.met=M.met;{const[ci,sb]=String(M.cat||'').split('|');if(ci&&S.cat[ci]){draft.cat=ci;draft.sub=sb||''}}if(M.who&&S.per[M.who])draft.who=M.who}
   let rb='';if(e.rata){draft.freq='m';draft.end='';draft.nfRata=0;
     const rs=Object.entries(S.rec).filter(([,r])=>!r.paused&&e.amt&&Math.abs((+r.amount||0)-e.amt)<.005&&(!r.end||r.end>=draft.date));
     rb=`<div class="sm" style="margin-top:6px"><b>È una rata:</b> il movimento è una ricorrente mensile dal ${esc(fmtY(draft.date))}. Quante rate restano, compresa questa?<div class="nfrate">${[1,2,3,4,6,12].map(n=>`<button type="button" class="nfr" data-n="${n}" onclick="window.__nfRate&&__nfRate(${n})">${n}</button>`).join('')}<button type="button" class="nfr" data-n="0" onclick="window.__nfRate&&__nfRate(0)">non so</button></div>${rs.length?`<p style="margin:6px 0 0;color:#b45309">C’è già una ricorrente con lo stesso importo: ${rs.map(([,r])=>esc((r.note||'senza nota')+' · '+eur(r.amount))).join('; ')}. Probabilmente non serve registrarla di nuovo.</p>`:''}</div>`}
   const sim=Object.entries(S.tx).filter(([,t])=>t.type===e.type&&Math.abs((+t.amount||0)-e.amt)<.005&&t.date&&Math.abs(dayDiff(t.date,draft.date))<=2).slice(0,2);
   draft.nfBan=`<div class="nfban"><b>Da notifica: ${esc(NSN(e.src))}</b>${e.clip?'<br><button type="button" class="btn pri" onclick="window.__nfClip&&__nfClip()" style="margin-top:6px;min-height:38px">Leggi la notifica dagli appunti</button>':e.amt?'':' · importo non trovato, scrivilo tu'}${rb}<details><summary>Testo ricevuto</summary><div class="sm">${esc(e.raw)}</div></details>${sim.length?`<p class="sm" style="margin:6px 0 0;color:#b45309">Forse è già registrato: ${sim.map(([,t])=>esc(fmtY(t.date)+' · '+(t.note||'senza nota')+' · '+eur(t.amount))).join('; ')}</p>`:''}<button type="button" class="btn" onclick="window.__nfIgnore&&__nfIgnore()" style="margin-top:6px;min-height:34px">Non registrare</button></div>`;
-  e.state='open';nSave();$('#form').innerHTML=txForm();try{txRuleLive()}catch(x){}}
+  e.state='open';nSave();$('#form').innerHTML=txForm();try{txRuleLive()}catch(x){}
+  /* il modello vince sulle regole automatiche */
+  if(M){readTx();let ch=0;if(M.acc&&S.acc[M.acc]){draft.acc=M.acc;ch=1}if(M.met&&S.met[M.met]){draft.met=M.met;ch=1}{const[ci,sb]=String(M.cat||'').split('|');if(ci&&S.cat[ci]){draft.cat=ci;draft.sub=sb||'';ch=1}}if(M.who&&S.per[M.who]){draft.who=M.who;ch=1}if(M.nota){draft.note=M.nota;ch=1}if(ch)$('#form').innerHTML=txForm()}}
 window.__nfRate=n=>{if(!draft)return;readTx();draft.nfRata=n;if(n===1){draft.freq='';draft.end=''}else{draft.freq='m';draft.end=n>1?addMonths(draft.date,n-1):''}$('#form').innerHTML=txForm();document.querySelectorAll('#form .nfrate .nfr').forEach(b=>b.classList.toggle('on',+b.dataset.n===n))};
 window.__nfIgnore=()=>{const id=draft&&draft.nfId;const e=NLOG.find(x=>x.id===id);if(e){e.state='closed';nSave()}closeSheet();toast('Notifica scartata.')};
 function nMark(id,state,tx){const e=NLOG.find(x=>x.id===id);if(!e)return;if(state==='closed'&&e.state!=='open')return;e.state=state;if(tx)e.tx=tx;nSave()}
@@ -3213,7 +3216,8 @@ function nmEditor(){const m=st.nmEd;if(!m)return'';const A=accs(),M=byName(S.met
    ${f('dataDopo','Data: testo subito prima','es. il giorno','Vuoto = automatico. Capisce 24/12/2026 e 2 gennaio 2027.')}
    <div class="two"><div><label for="nm_acc">Conto</label><select id="nm_acc" data-nm="acc"><option value="">come la fonte</option>${opts(A.map(([id,a])=>[id,a.name]),m.acc||'')}</select></div>
    <div><label for="nm_met">Metodo</label><select id="nm_met" data-nm="met"><option value="">come la fonte</option>${opts(M.map(([id,x])=>[id,x.name]),m.met||'')}</select></div></div>
-   <label for="nm_cat">Categoria</label><select id="nm_cat" data-nm="cat"><option value="">dalle regole</option>${opts(C.map(([id,x])=>[id,x.name]),m.cat||'')}</select>
+   <div class="two"><div><label for="nm_cat">Categoria</label><select id="nm_cat" data-nm="cat"><option value="">dalle regole</option>${opts(C.flatMap(([id,x])=>[[id,x.name],...((x.subs||[]).map(sb=>[id+'|'+sb,x.name+' › '+sb]))]),m.cat||'')}</select></div>
+   <div><label for="nm_who">Persona</label><select id="nm_who" data-nm="who"><option value="">come al solito</option>${opts(byName(S.per).map(([id,x])=>[id,x.name]),m.who||'')}</select></div></div>
    <h3 style="margin-top:14px">Prova</h3><select id="nm_test"><option value="">Scrivi un testo qui sotto…</option>${opts(smp.slice(0,30).map(e=>[e.id,NSN(e.src)+' · '+e.raw.replace('~~',' — ').slice(0,70)]),tid)}</select>
    ${te?'':`<textarea id="nm_raw" rows="3" placeholder="Titolo~~testo della notifica">${esc(st.nmRaw||'')}</textarea>`}${res}
    <p style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" id="nm_save">Salva il modello</button><button class="btn" id="nm_cancel">Annulla</button></p></div>`}
