@@ -6,7 +6,7 @@
 <title>Conti di famiglia</title>
 <meta name="theme-color" content="#053b35">
 <script>/* versione, errori visibili e ripartenza: funziona anche se il programma principale non parte */
-window.APPVER='v42';window.__errs=[];
+window.APPVER='v43';window.__errs=[];
 function __st(t,red){var s=document.getElementById('status');if(s){s.style.color=red?'#b91c1c':'';s.textContent=t}}
 function __err(m){m=String(m||'errore');if(window.__errs.indexOf(m)<0)window.__errs.push(m);__st('Errore: '+m+' · '+APPVER,true)}
 addEventListener('error',function(e){if(e&&e.message)__err(e.message+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
@@ -74,6 +74,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 body[data-auth=login] .fab,body[data-auth=denied] .fab,body[data-auth=login] .side .new,body[data-auth=denied] .side .new{display:none!important}
 .top{display:none}
 .nfban{background:var(--soft);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:14px}.nfban summary{cursor:pointer;font-size:13px;color:var(--mut,#667)}
+.nfrate{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.nfr{min-width:40px;min-height:34px;border-radius:17px;border:1px solid var(--line,#ccd);background:var(--card,#fff);color:inherit;font:inherit;padding:0 12px}.nfr.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .nfurl{display:flex;gap:8px;align-items:center}.nfurl code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px;background:var(--soft);padding:6px 8px;border-radius:8px}
 #verbadge{position:fixed;top:calc(4px + env(safe-area-inset-top));right:8px;font-size:10px;line-height:1;opacity:.6;z-index:60;pointer-events:none;color:var(--ink)}
 .fab{display:none}
@@ -3053,7 +3054,7 @@ async function saveTx(){readTx();const d=draft,e=$('#f_err');let ps=null;
   const vid=d.vid!==undefined?d.vid:(d.v&&d.v.id);if(d.type==='out'&&vid&&S.veh[vid])base.v=d.v&&d.v.id===vid?{...d.v}:{...(d.v||{}),id:vid,k:(d.v&&d.v.k)||'exp',et:(d.v&&d.v.et)||'Altro'};
   if(base.v&&base.v.k==='fuel'&&base.v.pi==null&&+base.v.q>0&&+base.amount>0)base.v.ppl=Math.round(base.amount/base.v.q*1000)/1000;
   if(d.mode==='rec'||(!d.id&&d.freq)){const id=d.mode==='rec'&&d.id?d.id:nid(),prev=S.rec[id]||{};
-    if(await put('rec',id,{...base,start:prev.done?prev.start:d.date,freq:prev.done?prev.freq:d.freq,end:d.end||'',paused:!!d.paused,done:prev.done||0})){closeSheet();toast('Ricorrente salvato.');await runRec()}}
+    if(await put('rec',id,{...base,start:prev.done?prev.start:d.date,freq:prev.done?prev.freq:d.freq,end:d.end||'',paused:!!d.paused,done:prev.done||0})){if(d.nfId)nMark(d.nfId,'saved',id);closeSheet();toast('Ricorrente salvato.');await runRec()}}
   else{const id=d.id||nid(),before=d.id&&S.tx[d.id]?linksOf(S.tx[d.id]):[],after=d.links||[];if(after.length)base.links=after;if(await put('tx',id,{...base,date:d.date,rec:d.rec||'',ts:d.ts||Date.now()})){if(d.id)await saveLinks(id,before,after);if(d.nfId)nMark(d.nfId,'saved',id);closeSheet();toast(d.id?'Movimento aggiornato.':'Movimento registrato.');
     if(!inR({date:d.date},range(st.per,st.a))){st.a=d.date;render()}}}}
 const METU=[['both','Entrate e uscite'],['out','Solo uscite'],['in','Solo entrate']];
@@ -3092,10 +3093,10 @@ const nSave=()=>{NLOG=NLOG.slice(-60);try{localStorage.setItem('famconti_nlog',J
 const nHash=x=>{let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return(h>>>0).toString(36)};
 /* il testo arriva com'è da MacroDroid: decodifica se possibile, altrimenti usa il testo grezzo */
 function nDec(x){x=String(x||'');try{return decodeURIComponent(x)}catch(e){return x.replace(/%20/g,' ')}}
-function nFromHash(h){h=String(h||'');if(!/^#nuovo\b/i.test(h))return null;const q=h.slice(h.indexOf('?')+1);if(q===h.slice(1)&&!h.includes('?'))return{src:'',raw:''};
+function nFromHash(h){h=String(h||'');if(!/^#(nuovo|esempio)\b/i.test(h))return null;const sample=/^#esempio/i.test(h);const q=h.slice(h.indexOf('?')+1);if(q===h.slice(1)&&!h.includes('?'))return{src:'',raw:''};
   let raw='',head=q;const ti=q.search(/(^|&)t=/);if(ti>=0){const st0=q.indexOf('t=',ti);raw=nDec(q.slice(st0+2));head=q.slice(0,ti)}
   const P={};head.split('&').forEach(kv=>{const i=kv.indexOf('=');if(i>0)P[kv.slice(0,i).toLowerCase()]=nDec(kv.slice(i+1))});
-  const clip=/^(clip|appunti)$/i.test(raw.trim());return{src:(P.src||'').toLowerCase().replace(/[^a-z]/g,''),clip,raw:clip?'':raw,imp:P.importo||'',nota:P.nota||'',data:P.data||'',tipo:P.tipo||''}}
+  const clip=/^(clip|appunti)$/i.test(raw.trim());return{sample,src:(P.src||'').toLowerCase().replace(/[^a-z]/g,''),clip,raw:clip?'':raw,imp:P.importo||'',nota:P.nota||'',data:P.data||'',tipo:P.tipo||''}}
 /* riconoscimento: importo, entrata/uscita, esercente, data */
 const NAMT=/(?:(?:€|eur(?:o)?)\s*([0-9]{1,3}(?:[.'\s][0-9]{3})*(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?))|(?:([0-9]{1,3}(?:[.'\s][0-9]{3})*[.,][0-9]{1,2}|[0-9]+(?:[.,][0-9]{1,2})?)\s*(?:€|eur(?:o)?\b))/gi;
 function nNum(x){x=String(x).replace(/[\s']/g,'');if(/,\d{1,2}$/.test(x))x=x.replace(/\./g,'').replace(',','.');else if(/\.\d{3}$/.test(x)&&!/\.\d{1,2}$/.test(x))x=x.replace(/\./g,'');else x=x.replace(/,/g,'');const n=Math.round(parseFloat(x)*100)/100;return n>0&&n<1e6?n:0}
@@ -3103,7 +3104,29 @@ const NSKIP=/\b(codice|otp|password|pin|accesso effettuato|login|spedit|consegna
 const NIN=/(accredit|hai ricevuto|ricevuto un pagamento|ti ha inviato|rimbors|bonifico in entrata|stipendio|entrata di)/i;
 const NGEN=/^(unicredit|paypal|gmail|amazon(\.it)?|google( wallet| pay)?|gpay|wallet|messaggi|sms|banca|notifica|pagamento( effettuato| completato)?|nuovo pagamento|transazione)$/i;
 function nfClean(m){m=String(m||'').replace(/\s+/g,' ').replace(/^[\s:–—-]+|[\s:.,;–—-]+$/g,'').replace(/\*+\d{2,}/g,'').trim();if(m.length>48)m=m.slice(0,48).replace(/\s\S*$/,'');return NGEN.test(m)?'':m}
-function nParse(src,raw){const r={src,raw,amount:0,type:'out',merch:'',date:'',skip:false};const txt=String(raw||'');const parts=txt.split('~~'),title=parts.length>1?parts[0].trim():'',body=(parts.length>1?parts.slice(1).join(' '):txt).trim(),all=(title+' '+body).trim();
+/* modelli di riconoscimento: regole scritte dall'utente, provate prima del riconoscimento automatico */
+const NMDEF=[{id:'pp3',nome:'PayPal Paga in 3',src:'ppm',se:'Paga in 3',fa:'rata',nota:'PayPal Paga in 3',impDopo:'pagamento di',dataDopo:'il giorno'},
+  {id:'amzr',nome:'Amazon rate mensili',src:'amz',se:'rata mensile',fa:'rata',nota:'Amazon – rata mensile',dataDopo:'il giorno'}];
+const nModels=()=>{const n=S.cfg&&S.cfg.notif;return n&&Array.isArray(n.m)?n.m:NMDEF};
+const nSrcOk=(m,src)=>!m.src||m.src===src||(m.src==='mail'&&(src==='amz'||src==='ppm'));
+function nMatch(src,all,list){const low=all.toLowerCase();return(list||nModels()).find(m=>nSrcOk(m,src)&&String(m.se||'').split(';').map(x=>x.trim().toLowerCase()).filter(Boolean).every(w=>low.includes(w)))||null}
+function nAfter(all,ph){ph=String(ph||'').trim();if(!ph)return null;const i=all.toLowerCase().indexOf(ph.toLowerCase());return i<0?null:all.slice(i+ph.length)}
+const NMESI={gen:1,feb:2,mar:3,apr:4,mag:5,giu:6,lug:7,ago:8,set:9,ott:10,nov:11,dic:12};
+/* prima data nel testo: 24/12/26, 24.12.2026 oppure 2 gennaio 2027; fut = giorni nel futuro ammessi */
+function nDate(s,fut){s=String(s||'');const now=new Date();now.setHours(0,0,0,0);const ok=dt=>!isNaN(dt)&&(now-dt)/864e5<60&&(dt-now)/864e5<=fut;
+  const re=/\b(\d{1,2})(?:[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?|\s+(gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)[a-z]*\.?(?:\s+(\d{4}))?)\b/gi;let m;
+  while((m=re.exec(s))){const dd=+m[1],mm=m[2]?+m[2]:NMESI[(m[4]||'').toLowerCase()],yy=m[3]||m[5];if(!mm||mm>12||dd>31)continue;
+    let y=yy?(String(yy).length===2?2000+ +yy:+yy):now.getFullYear(),dt=new Date(y,mm-1,dd);if(dt.getDate()!==dd)continue;
+    if(!yy&&(dt-now)/864e5>fut)dt=new Date(y-1,mm-1,dd);if(!yy&&fut>30&&(now-dt)/864e5>60)dt=new Date(y+1,mm-1,dd);
+    if(ok(dt))return ymd(dt)}return''}
+const NRATA=/\b(rat[ae]\b|rata mensile|paga in \d|pagamenti mensili|piano di pagamento|verrà addebitat|addebito [^.]{0,40}avverrà|prossimo pagamento|in scadenza)/i;
+function nApplyModel(r,m,all){r.mid=m.id;if(m.fa==='ign'){r.skip=true;return r}r.skip=false;if(m.fa==='rata')r.rata=true;else if(m.fa==='reg')r.rata=false;
+  if(m.tipo==='in'||m.tipo==='out')r.type=m.tipo;
+  if(m.impDopo){const a=nAfter(all,m.impDopo);if(a!=null){const q=[...a.matchAll(NAMT)][0];const v=q?nNum(q[1]||q[2]):(a.match(/\d+(?:\.\d{3})*,\d{2}|\d+\.\d{2}/)?nNum(a.match(/\d+(?:\.\d{3})*,\d{2}|\d+\.\d{2}/)[0]):0);if(v)r.amount=v}}
+  if(m.nota)r.merch=m.nota;else if(m.notaDopo){const a=nAfter(all,m.notaDopo);if(a!=null){let t=a;const f=m.notaFino&&a.toLowerCase().indexOf(String(m.notaFino).toLowerCase());t=f>0?a.slice(0,f):(a.match(/^[^,.;\n]{1,50}/)||[''])[0];const c=nfClean(t);if(c)r.merch=c}}
+  if(m.dataDopo){const a=nAfter(all,m.dataDopo);if(a!=null){const d=nDate(a.slice(0,40),r.rata?400:1);if(d)r.date=d}}
+  return r}
+function nParse(src,raw,list){const r={src,raw,amount:0,type:'out',merch:'',date:'',skip:false};const txt=String(raw||'');const parts=txt.split('~~'),title=parts.length>1?parts[0].trim():'',body=(parts.length>1?parts.slice(1).join(' '):txt).trim(),all=(title+' '+body).trim();
   if(!all)return r;
   // importo: prima quello vicino a "totale/importo", altrimenti il primo con € o EUR
   let A=[...all.matchAll(NAMT)].map(m=>({v:nNum(m[1]||m[2]),i:m.index,e:m.index+m[0].length})).filter(x=>x.v>0);
@@ -3112,21 +3135,24 @@ function nParse(src,raw){const r={src,raw,amount:0,type:'out',merch:'',date:'',s
   r.type=NIN.test(all)?'in':'out';
   r.skip=!pick&&NSKIP.test(all)||(NSKIP.test(all)&&!/(pagamento|addebit|acquist|ordine|speso)/i.test(all));
   // esercente
-  const KW=/(?:presso|c\/o|a favore di|beneficiario|esercente|inviato a|inviati a|pagato a|pagamento a|ricevuta del pagamento a|ricevuto da|inviato da|ti ha inviato|da parte di|at|verso)\s*:?\s+(.+?)(?=\s+(?:il|del|in data|con|per|alle|ore|tramite|mediante|carta|importo|di\s+(?:€|eur))\b|\s[-–—|]\s|[,;\n(]|\s+\d{1,2}[\/.]\d{1,2}|$)/i;
+  const KW=/\b(?:presso|c\/o|a favore di|beneficiario|esercente|inviato a|inviati a|pagato a|pagamento a|ricevuta del pagamento a|ricevuto da|inviato da|ti ha inviato|da parte di|at|verso)\s*:?\s+(.+?)(?=\s+(?:il|del|in data|con|per|alle|ore|tramite|mediante|carta|importo|di\s+(?:€|eur))\b|\s[-–—|]\s|[,;\n(]|\s+\d{1,2}[\/.]\d{1,2}|$)/i;
   let m=all.match(KW);if(m)r.merch=nfClean(m[1]);
   if(!r.merch&&pick){const after=all.slice(pick.e).match(/^\s*(?:eur\b)?\s*(?:a|da|presso|at)\s+(.+?)(?=\s+(?:il|del|con|per|alle|tramite)\b|[,.;\n(]|$)/i);if(after)r.merch=nfClean(after[1])}
   if(!r.merch&&title&&(src==='gp'||!NGEN.test(title)))r.merch=nfClean(title);
   if(src==='amz'){const p=all.match(/ordin\w*[^"“«]*["“«]([^"”»]{3,60})/i);r.merch='Amazon'+(p?' – '+nfClean(p[1]):'')}
-  // data (gg/mm[/aa]) entro gli ultimi 60 giorni, altrimenti oggi
-  const d=all.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/);if(d){const now=new Date(),y=d[3]?(d[3].length===2?2000+ +d[3]:+d[3]):now.getFullYear(),dt=new Date(y,+d[2]-1,+d[1]);
-    if(!isNaN(dt)&&dt.getDate()===+d[1]&&(now-dt)/864e5<60&&dt-now<864e5)r.date=ymd(dt)}
+  // rata futura (Paga in 3, rate mensili, «ti verrà addebitato il…»)
+  r.rata=NRATA.test(all)&&r.type==='out';if(r.rata){r.skip=false;r.type='out'}
+  // data: entro gli ultimi 60 giorni; per le rate anche nel futuro
+  r.date=nDate(all,r.rata?400:1);
+  const md=nMatch(src,all,list);if(md)nApplyModel(r,md,all);
   return r}
 function nAdd(o){if(!o)return;if(o.clip){NLOG.push({id:'c'+Date.now().toString(36),at:Date.now(),src:o.src||'mail',amt:0,type:'out',merch:'',date:'',raw:'',clip:1,state:'new'});nSave();return}if(o.src==='mail'||!o.src)o.src=/amazon/i.test(o.raw)?'amz':/paypal/i.test(o.raw)?'ppm':(o.src||'mail');const raw=o.raw||[o.imp,o.nota].join(' '),id=nHash(o.src+'|'+raw);
+  if(o.sample){if(!NLOG.some(x=>x.id===id))NLOG.push({id,at:Date.now(),src:o.src,amt:nParse(o.src,raw).amount,type:'out',merch:'',date:'',raw:String(raw).slice(0,900),state:'sample'});nSave();toast('Esempio salvato: lo trovi in Impostazioni › Budget e regole › Notifiche.');return}
   if(NLOG.some(x=>x.id===id&&Date.now()-x.at<36e5*24)){toast('Questa notifica era già arrivata.');return}
   const p=nParse(o.src,o.raw);if(o.imp)p.amount=nNum(o.imp)||p.amount;if(o.nota)p.merch=o.nota;if(/^\d{4}-\d{2}-\d{2}$/.test(o.data))p.date=o.data;if(o.tipo==='in'||o.tipo==='out')p.type=o.tipo;
-  NLOG.push({id,at:Date.now(),src:o.src,amt:p.amount,type:p.type,merch:p.merch,date:p.date,raw:String(raw).slice(0,400),state:p.skip?'skip':'new'});nSave();
+  NLOG.push({id,at:Date.now(),src:o.src,amt:p.amount,type:p.type,merch:p.merch,date:p.date,rata:p.rata?1:0,mid:p.mid||'',raw:String(raw).slice(0,900),state:p.skip?'skip':'new'});nSave();
   if(p.skip)toast('Notifica ignorata: non sembra un pagamento.')}
-function nIngest(){const o=nFromHash(location.hash);if(!o)return false;try{history.replaceState($('#sheet')&&!$('#sheet').hidden?{sheet:1}:null,'',location.pathname+location.search)}catch(e){}nAdd(o);return true}
+function nIngest(){const o=nFromHash(location.hash);/* #esempio: solo da conservare per i modelli */if(!o)return false;try{history.replaceState($('#sheet')&&!$('#sheet').hidden?{sheet:1}:null,'',location.pathname+location.search)}catch(e){}nAdd(o);return true}
 const nReady=()=>st.auth==='ok'&&canW()&&accs().length>0;
 const NWIN=3*36e5;
 /* stesso pagamento già arrivato da un'altra app (o dalla stessa) nelle ultime 3 ore */
@@ -3153,12 +3179,60 @@ function nOpen(e){const c=nCfg()[e.src]||{},L=getL();newTx('tx',e.date||today())
   draft.type=e.type;draft.amount=e.amt||'';draft.note=e.merch||'';draft.nfNote=draft.note;draft.nfId=e.id;
   if(c.acc&&S.acc[c.acc])draft.acc=c.acc;if(c.met&&S.met[c.met])draft.met=c.met;
   if(e.type==='in'){draft.cat=L.in||''}
+  const M=e.mid&&nModels().find(x=>x.id===e.mid);if(M){if(M.acc&&S.acc[M.acc])draft.acc=M.acc;if(M.met&&S.met[M.met])draft.met=M.met;if(M.cat&&S.cat[M.cat]){draft.cat=M.cat;draft.sub=''}}
+  let rb='';if(e.rata){draft.freq='m';draft.end='';draft.nfRata=0;
+    const rs=Object.entries(S.rec).filter(([,r])=>!r.paused&&e.amt&&Math.abs((+r.amount||0)-e.amt)<.005&&(!r.end||r.end>=draft.date));
+    rb=`<div class="sm" style="margin-top:6px"><b>È una rata:</b> il movimento è una ricorrente mensile dal ${esc(fmtY(draft.date))}. Quante rate restano, compresa questa?<div class="nfrate">${[1,2,3,4,6,12].map(n=>`<button type="button" class="nfr" data-n="${n}" onclick="window.__nfRate&&__nfRate(${n})">${n}</button>`).join('')}<button type="button" class="nfr" data-n="0" onclick="window.__nfRate&&__nfRate(0)">non so</button></div>${rs.length?`<p style="margin:6px 0 0;color:#b45309">C’è già una ricorrente con lo stesso importo: ${rs.map(([,r])=>esc((r.note||'senza nota')+' · '+eur(r.amount))).join('; ')}. Probabilmente non serve registrarla di nuovo.</p>`:''}</div>`}
   const sim=Object.entries(S.tx).filter(([,t])=>t.type===e.type&&Math.abs((+t.amount||0)-e.amt)<.005&&t.date&&Math.abs(dayDiff(t.date,draft.date))<=2).slice(0,2);
-  draft.nfBan=`<div class="nfban"><b>Da notifica: ${esc(NSN(e.src))}</b>${e.clip?'<br><button type="button" class="btn pri" onclick="window.__nfClip&&__nfClip()" style="margin-top:6px;min-height:38px">Leggi la notifica dagli appunti</button>':e.amt?'':' · importo non trovato, scrivilo tu'}<details><summary>Testo ricevuto</summary><div class="sm">${esc(e.raw)}</div></details>${sim.length?`<p class="sm" style="margin:6px 0 0;color:#b45309">Forse è già registrato: ${sim.map(([,t])=>esc(fmtY(t.date)+' · '+(t.note||'senza nota')+' · '+eur(t.amount))).join('; ')}</p>`:''}<button type="button" class="btn" onclick="window.__nfIgnore&&__nfIgnore()" style="margin-top:6px;min-height:34px">Non registrare</button></div>`;
+  draft.nfBan=`<div class="nfban"><b>Da notifica: ${esc(NSN(e.src))}</b>${e.clip?'<br><button type="button" class="btn pri" onclick="window.__nfClip&&__nfClip()" style="margin-top:6px;min-height:38px">Leggi la notifica dagli appunti</button>':e.amt?'':' · importo non trovato, scrivilo tu'}${rb}<details><summary>Testo ricevuto</summary><div class="sm">${esc(e.raw)}</div></details>${sim.length?`<p class="sm" style="margin:6px 0 0;color:#b45309">Forse è già registrato: ${sim.map(([,t])=>esc(fmtY(t.date)+' · '+(t.note||'senza nota')+' · '+eur(t.amount))).join('; ')}</p>`:''}<button type="button" class="btn" onclick="window.__nfIgnore&&__nfIgnore()" style="margin-top:6px;min-height:34px">Non registrare</button></div>`;
   e.state='open';nSave();$('#form').innerHTML=txForm();try{txRuleLive()}catch(x){}}
+window.__nfRate=n=>{if(!draft)return;readTx();draft.nfRata=n;if(n===1){draft.freq='';draft.end=''}else{draft.freq='m';draft.end=n>1?addMonths(draft.date,n-1):''}$('#form').innerHTML=txForm();document.querySelectorAll('#form .nfrate .nfr').forEach(b=>b.classList.toggle('on',+b.dataset.n===n))};
 window.__nfIgnore=()=>{const id=draft&&draft.nfId;const e=NLOG.find(x=>x.id===id);if(e){e.state='closed';nSave()}closeSheet();toast('Notifica scartata.')};
 function nMark(id,state,tx){const e=NLOG.find(x=>x.id===id);if(!e)return;if(state==='closed'&&e.state!=='open')return;e.state=state;if(tx)e.tx=tx;nSave()}
 function nRetry(id){const e=NLOG.find(x=>x.id===id);if(!e||!nReady())return;nOpen(e)}
+/* configuratore dei modelli (Impostazioni › Notifiche) */
+const NMFA={reg:'Registra',rata:'Registra come rata mensile',ign:'Ignora',auto:'Decidi in automatico'};
+function nmSrcOpts(v){return opts([['','Qualsiasi fonte'],...NSRC.map(([k,n])=>[k,n]),['mail','E-mail (Amazon e PayPal)']],v||'')}
+function nmList(){const own=isOwn(),L=nModels();
+  return L.length?`<table class="tbl"><tbody>${L.map((m,i)=>`<tr><td><b>${esc(m.nome||'Senza nome')}</b><div class="mut sm">${esc(m.src?NSN(m.src):'qualsiasi fonte')}${m.se?' · contiene «'+esc(m.se)+'»':''} · ${esc(NMFA[m.fa||'auto'])}</div></td>
+    <td class="num" style="white-space:nowrap">${own?`<button class="blnk" data-nmed="${i}">Modifica</button>${i?` <button class="blnk" data-nmup="${i}" title="Prova prima">↑</button>`:''} <button class="blnk" data-nmdel="${i}">Elimina</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nessun modello.</div>'}
+function nmEditor(){const m=st.nmEd;if(!m)return'';const A=accs(),M=byName(S.met),C=byName(S.cat);
+  const smp=NLOG.slice().reverse().filter(e=>e.raw);const tid=st.nmTest||'';const te=smp.find(e=>e.id===tid);const raw=te?te.raw:(st.nmRaw||'');const src=te?te.src:(m.src&&m.src!=='mail'?m.src:'gp');
+  let res='';if(raw){const all=raw.replace('~~',' ');const ok=nMatch(src,all,[m]);const p=nParse(src,raw,ok?[m]:[]);
+    res=ok?`<p class="sm" style="margin:8px 0">${p.skip?'<b>Ignorata.</b>':`Importo <b>${p.amount?esc(eur(p.amount)):'non trovato'}</b> · ${p.type==='in'?'entrata':'uscita'}${p.rata?' · <b>rata mensile</b>':''} · nota <b>${esc(p.merch||'—')}</b> · data <b>${esc(p.date?fmtY(p.date):'oggi')}</b>`}</p>`:'<p class="sm" style="margin:8px 0;color:#b45309">Il modello non si applica a questo testo: controlla la fonte e le parole in «Il testo contiene».</p>'}
+  const f=(k,l,ph,hint)=>`<label for="nm_${k}">${l}</label><input id="nm_${k}" data-nm="${k}" value="${esc(m[k]||'')}" placeholder="${esc(ph||'')}">${hint?`<div class="mut sm" style="margin:-4px 0 8px">${hint}</div>`:''}`;
+  return `<div class="p w nmed"><h3>${m._new?'Nuovo modello':'Modifica modello'}</h3>
+   ${f('nome','Nome','es. PayPal Paga in 3')}
+   <div class="two"><div><label for="nm_src">Fonte</label><select id="nm_src" data-nm="src">${nmSrcOpts(m.src)}</select></div>
+   <div><label for="nm_fa">Cosa fare</label><select id="nm_fa" data-nm="fa">${opts(Object.entries(NMFA),m.fa||'auto')}</select></div></div>
+   ${f('se','Il testo contiene','es. Paga in 3','Parole che devono esserci tutte, separate da punto e virgola ;')}
+   <label for="nm_tipo">Tipo</label><select id="nm_tipo" data-nm="tipo">${opts([['','Automatico'],['out','Uscita'],['in','Entrata']],m.tipo||'')}</select>
+   ${f('impDopo','Importo: testo subito prima','es. pagamento di','Vuoto = automatico. Prende il primo importo dopo questo testo.')}
+   ${f('nota','Nota fissa','es. PayPal Paga in 3','Se è vuota, la nota si prende dal testo:')}
+   <div class="two"><div>${f('notaDopo','Nota: testo prima','es. presso')}</div><div>${f('notaFino','e testo dopo','es. il giorno')}</div></div>
+   ${f('dataDopo','Data: testo subito prima','es. il giorno','Vuoto = automatico. Capisce 24/12/2026 e 2 gennaio 2027.')}
+   <div class="two"><div><label for="nm_acc">Conto</label><select id="nm_acc" data-nm="acc"><option value="">come la fonte</option>${opts(A.map(([id,a])=>[id,a.name]),m.acc||'')}</select></div>
+   <div><label for="nm_met">Metodo</label><select id="nm_met" data-nm="met"><option value="">come la fonte</option>${opts(M.map(([id,x])=>[id,x.name]),m.met||'')}</select></div></div>
+   <label for="nm_cat">Categoria</label><select id="nm_cat" data-nm="cat"><option value="">dalle regole</option>${opts(C.map(([id,x])=>[id,x.name]),m.cat||'')}</select>
+   <h3 style="margin-top:14px">Prova</h3><select id="nm_test"><option value="">Scrivi un testo qui sotto…</option>${opts(smp.slice(0,30).map(e=>[e.id,NSN(e.src)+' · '+e.raw.replace('~~',' — ').slice(0,70)]),tid)}</select>
+   ${te?'':`<textarea id="nm_raw" rows="3" placeholder="Titolo~~testo della notifica">${esc(st.nmRaw||'')}</textarea>`}${res}
+   <p style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" id="nm_save">Salva il modello</button><button class="btn" id="nm_cancel">Annulla</button></p></div>`}
+async function nmPut(L){return put('cfg','notif',{...(S.cfg.notif||{}),s:nCfg(),m:L})}
+document.addEventListener('change',e=>{const t=e.target;if(!st.nmEd)return;
+  if(t.dataset&&t.dataset.nm){st.nmEd[t.dataset.nm]=t.value;render();return}
+  if(t.id==='nm_test'){st.nmTest=t.value;render();return}
+  if(t.id==='nm_raw'){st.nmRaw=t.value;render()}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.closest('#form'))return;const ds=b.dataset;
+  if(ds.nmed!=null){st.nmEd={...nModels()[+ds.nmed],_i:+ds.nmed};st.nmTest='';render();return}
+  if(ds.nmnew!=null){const e0=ds.nmnew&&NLOG.find(x=>x.id===ds.nmnew);const t0=e0?String(e0.raw).split('~~')[0].trim():'';
+    st.nmEd={_new:1,id:nid(),nome:e0?NSN(e0.src)+(t0&&!NGEN.test(t0)?' – '+t0.slice(0,24):''):'',src:e0?e0.src:'',se:'',fa:'auto'};st.nmTest=e0?e0.id:'';st.nmRaw='';render();
+    setTimeout(()=>{const x=$('.nmed');if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},60);return}
+  if(ds.nmup!=null){const L=nModels().slice(),i=+ds.nmup;[L[i-1],L[i]]=[L[i],L[i-1]];await nmPut(L);return}
+  if(ds.nmdel!=null){const L=nModels().slice(),i=+ds.nmdel,old=nModels();if(!confirm('Eliminare il modello «'+(L[i].nome||'')+'»?'))return;L.splice(i,1);if(await nmPut(L))toast('Modello eliminato.',()=>nmPut(old));return}
+  if(b.id==='nm_cancel'){st.nmEd=null;render();return}
+  if(b.id==='nm_save'){const m={...st.nmEd},i=m._i,L=nModels().slice();delete m._i;delete m._new;
+    if(!m.nome)return toast('Dai un nome al modello.');if(!m.src&&!m.se)return toast('Scegli una fonte o scrivi almeno una parola in «Il testo contiene».');
+    Object.keys(m).forEach(k=>{if(m[k]==='')delete m[k]});if(i!=null)L[i]=m;else L.unshift(m);if(await nmPut(L)){st.nmEd=null;toast('Modello salvato.');render()}}});
 /* scheda Impostazioni › Budget e regole › Notifiche */
 function nUrl(src){const base=location.origin+location.pathname;if(src==='clip')return base+'#nuovo?src=gp&t=appunti';const k=src==='mail'?'mail':(NSRC.find(x=>x[0]===src)||[])[2];return base+'#nuovo?src='+src+'&t='+(k==='sms'?'MITTENTE~~MESSAGGIO':'TITOLO~~TESTO')}
 function ntfTab(){const C=nCfg(),own=isOwn(),A=accs(),M=byName(S.met);
@@ -3166,8 +3240,8 @@ function ntfTab(){const C=nCfg(),own=isOwn(),A=accs(),M=byName(S.met);
     <td><select data-ntf="${k}|acc" ${own?'':'disabled'}><option value="">ultimo usato</option>${opts(A.map(([id,a])=>[id,a.name]),c.acc||'')}</select></td>
     <td><select data-ntf="${k}|met" ${own?'':'disabled'}><option value="">ultimo usato</option>${opts(M.map(([id,m])=>[id,m.name]),c.met||'')}</select></td></tr>`}).join('');
   const urls=[['clip','Per Automation (testo dagli appunti)'],['ucs','UniCredit SMS'],['uc','UniCredit app'],['pp','PayPal app'],['gp','Google Wallet / GPay'],['mail','E-mail Amazon e PayPal (una sola macro)']].map(([k,n])=>`<p class="sm" style="margin:8px 0 2px"><b>${esc(n)}</b></p><div class="nfurl"><code>${esc(nUrl(k))}</code><button class="btn" data-ntfcp="${k}" style="min-height:34px">Copia</button></div>`).join('');
-  const ST={new:'in attesa',open:'aperto',saved:'registrato',closed:'non registrato',dup:'doppione',skip:'ignorata'};
-  const log=NLOG.slice().reverse().slice(0,30).map(e=>`<tr><td class="sm">${esc(new Date(e.at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}<div class="mut">${esc(NSN(e.src))}</div></td><td class="sm">${esc(e.merch||'—')}<details><summary class="mut">testo</summary>${esc(e.raw)}</details></td><td class="num ${e.type==='in'?'in':''}">${e.amt?esc(eur(e.amt)):'—'}</td><td class="sm">${esc(ST[e.state]||e.state)}${['dup','closed','skip'].includes(e.state)&&canW()?`<br><button class="blnk" data-ntfre="${esc(e.id)}">Registra</button>`:''}</td></tr>`).join('');
+  const ST={new:'in attesa',open:'aperto',saved:'registrato',closed:'non registrato',dup:'doppione',skip:'ignorata',sample:'esempio'};
+  const log=NLOG.slice().reverse().slice(0,30).map(e=>`<tr><td class="sm">${esc(new Date(e.at).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}<div class="mut">${esc(NSN(e.src))}</div></td><td class="sm">${esc(e.merch||'—')}<details><summary class="mut">testo</summary>${esc(e.raw)}</details></td><td class="num ${e.type==='in'?'in':''}">${e.amt?esc(eur(e.amt)):'—'}</td><td class="sm">${esc(ST[e.state]||e.state)}${['dup','closed','skip','sample'].includes(e.state)&&canW()?`<br><button class="blnk" data-ntfre="${esc(e.id)}">Registra</button>`:''}${isOwn()&&e.raw?`<br><button class="blnk" data-nmnew="${esc(e.id)}">Modello</button>`:''}</td></tr>`).join('');
   const T=st.ntfT||{src:'gp',raw:''},P=T.raw?nParse(T.src,T.raw):null;
   return `<div class="grid"><div class="p w"><h3>Notifiche di pagamento</h3><p class="sm mut" style="margin-top:0">Con l’app <b>MacroDroid</b> il telefono legge le notifiche dei pagamenti e apre qui il movimento già compilato: tu controlli e salvi. Se lo stesso pagamento arriva da più app (per esempio GPay e UniCredit) viene registrato una volta sola.</p>
     <table class="tbl"><thead><tr><th>Da dove arriva</th><th>Conto</th><th>Metodo</th></tr></thead><tbody>${rows}</tbody></table>${own?'':'<p class="sm mut">Conto e metodo li sceglie il proprietario.</p>'}</div>
@@ -3176,8 +3250,9 @@ function ntfTab(){const C=nCfg(),own=isOwn(),A=accs(),M=byName(S.met);
     <select id="ntf_ts">${opts(NSRC.map(([k,n])=>[k,n]),T.src)}</select><textarea id="ntf_tr" rows="3" placeholder="es. Esselunga~~23,40 € con Mastercard ••1234">${esc(T.raw)}</textarea>
     ${P?`<p class="sm" style="margin:8px 0">${P.skip?'<b>Ignorata</b> (non sembra un pagamento) · ':''}Importo <b>${P.amount?esc(eur(P.amount)):'non trovato'}</b> · ${P.type==='in'?'entrata':'uscita'} · nota <b>${esc(P.merch||'—')}</b> · data <b>${esc(P.date?fmtY(P.date):'oggi')}</b></p>`:''}
     <button class="btn" id="ntf_tgo">Apri il movimento di prova</button></div>
+  <div class="p w"><h3>Modelli di riconoscimento</h3><p class="sm mut" style="margin-top:0">Regole per tipo di notifica: dove trovare importo, nota e data, se è una rata o se va ignorata. Si provano dall’alto in basso, prima del riconoscimento automatico. Il pulsante «Modello» accanto a una notifica ricevuta ne crea uno già pronto da provare.</p>${nmList()}${own?'<p><button class="btn" data-nmnew="">+ Nuovo modello</button></p>':''}</div>${nmEditor()}
   <div class="p w"><h3>Ultime notifiche ricevute su questo telefono</h3>${log?`<table class="tbl"><tbody>${log}</tbody></table>`:'<div class="empty">Nessuna notifica ricevuta finora.</div>'}</div></div>`}
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ntf){const[k,f]=t.dataset.ntf.split('|'),cur=JSON.parse(JSON.stringify(nCfg()));(cur[k]=cur[k]||{})[f]=t.value;put('cfg','notif',{s:cur});return}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ntf){const[k,f]=t.dataset.ntf.split('|'),cur=JSON.parse(JSON.stringify(nCfg()));(cur[k]=cur[k]||{})[f]=t.value;put('cfg','notif',{...(S.cfg.notif||{}),s:cur});return}
   if(t.id==='ntf_ts'||t.id==='ntf_tr'){st.ntfT={src:$('#ntf_ts').value,raw:$('#ntf_tr').value};render()}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.closest('#form'))return;const ds=b.dataset;
   if(ds.ntfcp){const u=nUrl(ds.ntfcp);try{await navigator.clipboard.writeText(u);toast('Indirizzo copiato.')}catch(x){prompt('Copia l’indirizzo:',u)}return}
