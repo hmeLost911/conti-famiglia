@@ -1,11 +1,11 @@
 // Service worker: rende l'app installabile e utilizzabile offline.
 // I dati offline sono gestiti da Firestore; qui si mettono in cache solo i file dell'app.
-const CACHE = 'conti-famiglia-v44';
+const CACHE = 'conti-famiglia-v45';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'firebase-config.js', 'firebase-sdk.js', 'fonts/fonts.css',
   'fonts/plus-jakarta-sans-latin-400-normal.woff2', 'fonts/plus-jakarta-sans-latin-ext-400-normal.woff2', 'fonts/plus-jakarta-sans-latin-500-normal.woff2', 'fonts/plus-jakarta-sans-latin-ext-500-normal.woff2', 'fonts/plus-jakarta-sans-latin-600-normal.woff2', 'fonts/plus-jakarta-sans-latin-ext-600-normal.woff2', 'fonts/plus-jakarta-sans-latin-700-normal.woff2', 'fonts/plus-jakarta-sans-latin-ext-700-normal.woff2', 'fonts/plus-jakarta-sans-latin-800-normal.woff2', 'fonts/plus-jakarta-sans-latin-ext-800-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
-  'icons/icon-casa-192.png', 'icons/icon-salvadanaio-192.png', 'icons/icon-tetto-192.png', 'icons/icon-ciambella-192.png', 'icons/icon-portafoglio-192.png',
-  'manifest-casa.webmanifest', 'manifest-salvadanaio.webmanifest', 'manifest-tetto.webmanifest', 'manifest-ciambella.webmanifest', 'manifest-portafoglio.webmanifest'];
+  'icons/icon-casa-192.png', 'icons/icon-salvadanaio-192.png', 'icons/icon-tetto-192.png', 'icons/icon-ciambella-192.png', 'icons/icon-barre-192.png',
+  'manifest-casa.webmanifest', 'manifest-salvadanaio.webmanifest', 'manifest-tetto.webmanifest', 'manifest-ciambella.webmanifest', 'manifest-barre.webmanifest'];
 
 self.addEventListener('install', e => {
   // scarica sempre dalla rete (non dalla cache del browser) i file della nuova versione
